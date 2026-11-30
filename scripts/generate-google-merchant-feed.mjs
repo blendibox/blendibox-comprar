@@ -315,6 +315,7 @@ async function main() {
   const seenIds = new Set()
   let skippedDuplicateId = 0
   let skippedNonCanonical = 0
+  let skippedNoPhoto = 0
 
   const items = []
   let skipped = 0
@@ -335,6 +336,12 @@ async function main() {
       skippedNonCanonical++
       return
     }
+    // Sem foto (ver flagUnavailablePhotos): o nosso aviso não é foto de produto,
+    // e Google/Pinterest recusam placeholder. Volta ao feed quando a foto voltar.
+    if (product.photoUnavailable) {
+      skippedNoPhoto++
+      return
+    }
     const id = `${product.merchantSlug}-${product.merchantProductId || product.slug}`
     if (seenIds.has(id)) {
       skippedDuplicateId++
@@ -350,6 +357,9 @@ async function main() {
   })
   if (skippedNonCanonical > 0) {
     console.log(`Google Merchant: ${skippedNonCanonical} produtos ignorados por não serem o representante do grupo merchant+modelo (variação de tamanho/cor).`)
+  }
+  if (skippedNoPhoto > 0) {
+    console.log(`Google Merchant: ${skippedNoPhoto} produtos fora do feed por estarem sem foto no momento.`)
   }
   if (skippedDuplicateId > 0) {
     console.log(`Google Merchant: ${skippedDuplicateId} produtos ignorados por g:id duplicado (mesmo merchant_product_id em feeds combinadas).`)

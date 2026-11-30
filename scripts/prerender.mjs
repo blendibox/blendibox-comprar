@@ -7,7 +7,7 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
-import { getRealImageCandidates } from './lib/images.mjs'
+import { getRealImageCandidates, isRealImageUrl } from './lib/images.mjs'
 import { slugify } from './lib/slugify.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -258,6 +258,8 @@ function productJsonLd(product, canonical) {
     brand: { '@type': 'Brand', name: product.merchantDisplayName },
     offers: offer,
   }
+  // sem foto no momento (aviso "Foto indisponível"): melhor sem image que com aviso
+  if (!productLd.image.length) delete productLd.image
   if (product.description) productLd.description = product.description
 
   const category = categoryLabel(product.merchantCategory) || product.categoryName
@@ -614,7 +616,8 @@ async function main() {
         title: buildProductTitle(product.productName, titleCategory, product.merchantDisplayName),
         description,
         canonical,
-        image: product.awImageUrl || product.merchantImageUrl,
+        // sem foto de verdade, a prévia de compartilhamento usa a imagem padrão
+        image: [product.awImageUrl, product.merchantImageUrl].find(isRealImageUrl),
         jsonLd: [...productJsonLd(product, canonical), ...productFaqJsonLd(product)],
         product: { price: product.searchPrice, currency: product.currency },
       },

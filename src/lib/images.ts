@@ -2,7 +2,7 @@
 // não dá pra importar direto no bundle do site) — mesma checagem simples de
 // URL, mantidas em sincronia manualmente se a regra mudar.
 export function isRealImageUrl(url: string | null | undefined): boolean {
-  return Boolean(url) && !/noimage/i.test(url as string)
+  return Boolean(url) && !/noimage|foto-indisponivel/i.test(url as string)
 }
 
 // URL original do lojista, embutida pela proxy de imagens da Awin no parâmetro

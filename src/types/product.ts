@@ -94,6 +94,8 @@ export interface Product {
   // e excluí-las do sitemap, evitando páginas quase-idênticas competindo por
   // indexação (ex: mesmo tênis em 6 tamanhos, título/descrição idênticos).
   canonicalSlug: string
+  // Foto indisponível no momento (aviso no lugar) — ver flagUnavailablePhotos.
+  photoUnavailable?: boolean
   priceHistory?: PricePoint[]
   // Preenchido só quando o preço de hoje é uma queda real de ≥5% em relação ao
   // PREÇO HABITUAL do produto (mediana dos últimos até 90 dias — não o preço de
@@ -133,6 +135,7 @@ export interface ProductIndexEntry {
   searchPrice: number | null
   currency: string
   awImageUrl: string
+  photoUnavailable?: boolean
   eligibleForStaticPage: boolean
   // Só vem preenchido pra fontes que realmente informam (ex: Shopee) — não
   // inventamos nota/desconto pra quem não tem o dado.

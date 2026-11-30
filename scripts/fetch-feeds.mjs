@@ -26,6 +26,7 @@ import {
   getOriginImageCandidates,
   verifyImageUrl,
   mapWithConcurrency,
+  flagUnavailablePhotos,
 } from './lib/images.mjs'
 import { decodeHtmlEntities } from './lib/htmlEntities.mjs'
 
@@ -520,6 +521,9 @@ async function main() {
   let skippedAbsurdPrice = 0
   const { isPlausiblePrice } = await loadPriceDrop()
 
+  // Lojas com "flagBrokenPhotos": produtos cuja foto é testada depois, por loja
+  const photoCheckByMerchant = new Map()
+
   function finalizeProduct(mapped, merchant, realImage) {
     mapped.awImageUrl = realImage
     // Alguns feeds mandam a moeda errada (ex: LG BR reporta tudo como USD
@@ -549,6 +553,10 @@ async function main() {
     }
 
     products.push(product)
+    if (merchant.flagBrokenPhotos) {
+      if (!photoCheckByMerchant.has(merchant.slug)) photoCheckByMerchant.set(merchant.slug, [])
+      photoCheckByMerchant.get(merchant.slug).push(product)
+    }
     merchantsUsed.set(merchant.slug, {
       slug: merchant.slug,
       displayName: merchant.displayName,
@@ -656,6 +664,22 @@ async function main() {
   }
   if (skippedBlacklistedTitle > 0) {
     console.log(`[blacklist] ${skippedBlacklistedTitle} produtos ignorados por palavra bloqueada no título`)
+  }
+
+  // "flagBrokenPhotos" (merchants.config.json): se a proxy só devolve o "No image
+  // available", o produto fica no catálogo com o nosso aviso (ver
+  // flagUnavailablePhotos). Antes dos similares e do crossChannel, pra eles já
+  // levarem o aviso.
+  for (const [merchantSlug, list] of photoCheckByMerchant) {
+    console.log(`[fotos] ${merchantSlug}: testando ${list.length} fotos...`)
+    const { flagged, unchecked, reasons, seconds } = await flagUnavailablePhotos(list)
+    console.log(
+      `[fotos] ${merchantSlug}: ${flagged} sem foto (aviso no lugar, fim das listagens, fora dos feeds do Google/Pinterest); ` +
+        `${seconds}s — motivos: ${JSON.stringify(reasons)}`
+    )
+    if (unchecked) {
+      console.log(`::warning::[fotos] ${merchantSlug}: ${unchecked} fotos sem testar (limite de tempo), seguem como vieram do feed.`)
+    }
   }
 
   {
@@ -829,7 +853,11 @@ async function main() {
     await writeFile(path.join(dir, `${product.slug}.json`), JSON.stringify(product))
   })
 
-  const indexProducts = [...groupRepresentative.values()]
+  // Produto sem foto vai pro fim: a ordem do índice é a ordem "Relevância" da
+  // busca e das categorias (o sort é estável; ordenar por preço não muda).
+  const indexProducts = [...groupRepresentative.values()].sort(
+    (a, b) => Number(Boolean(a.photoUnavailable)) - Number(Boolean(b.photoUnavailable))
+  )
 
   const index = indexProducts.map((p) => ({
     slug: p.slug,
@@ -841,6 +869,8 @@ async function main() {
     searchPrice: p.searchPrice,
     currency: p.currency,
     awImageUrl: p.awImageUrl || p.merchantImageUrl,
+    // só quando verdadeiro, pra não engordar o índice
+    ...(p.photoUnavailable ? { photoUnavailable: true } : {}),
     eligibleForStaticPage: p.eligibleForStaticPage,
     // Só vem preenchido pra fontes que realmente têm o dado (ex: Shopee) —
     // não inventamos nota/desconto pra quem não informa.

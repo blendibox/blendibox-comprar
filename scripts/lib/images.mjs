@@ -9,11 +9,18 @@ export function upsizeProductServeImage(url, size = 500) {
   return url.replace(/([?&]w=)\d+/, `$1${size}`).replace(/([?&]h=)\d+/, `$1${size}`)
 }
 
+// Aviso "Foto indisponível" (public/foto-indisponivel.png), usado no lugar de uma
+// foto que a proxy não consegue entregar (ver flagUnavailablePhotos). PNG e URL
+// completa de propósito: também aparece nos e-mails do Worker, onde SVG e caminho
+// relativo não funcionam.
+export const UNAVAILABLE_PHOTO_URL = 'https://comprar.blendibox.com.br/foto-indisponivel.png'
+
 // Alguns lojistas da Awin mandam um GIF placeholder (ex:
 // images2.productserve.com/noimage.gif) em vez de deixar o campo vazio
 // quando não têm foto real do produto — pior que vazio, porque passa
-// despercebido nas checagens de "campo ausente".
-const NO_IMAGE_PATTERN = /noimage/i
+// despercebido nas checagens de "campo ausente". O nosso aviso também NÃO conta
+// como foto: fica fora de feed, destaque, JSON-LD, Telegram e vídeo.
+const NO_IMAGE_PATTERN = /noimage|foto-indisponivel/i
 
 export function isRealImageUrl(url) {
   return Boolean(url) && !NO_IMAGE_PATTERN.test(url)
@@ -157,6 +164,47 @@ export async function verifyImageUrl(url, timeoutMs = VERIFY_TIMEOUT_MS) {
   const first = await fetchImageStatus(url, timeoutMs)
   if (first.reason !== 'timeout' && first.reason !== 'error') return first
   return fetchImageStatus(url, timeoutMs * 2)
+}
+
+const OTHER_PHOTO_FIELDS = [
+  'merchantImageUrl',
+  'largeImage',
+  'alternateImage',
+  'alternateImageTwo',
+  'alternateImageThree',
+  'alternateImageFour',
+  'awThumbUrl',
+]
+
+// Merchants com "flagBrokenPhotos" (merchants.config.json): diferente de
+// verifyImages, o produto NÃO sai do catálogo (a página e o link continuam). Se a
+// proxy devolver o "No image available", ele recebe o nosso aviso e
+// photoUnavailable=true. Como cada build parte do feed e testa de novo, a foto
+// volta sozinha quando a proxy voltar a entregá-la. Caso real, 29/11/2026: o
+// Cloudflare da Gigantec passou a desafiar o servidor de imagens da Awin.
+//
+// Só o redirect pro noimage.gif marca: erro HTTP, timeout ou rede (queda geral da
+// proxy, como em 23/11) deixam a foto como está. budgetMs limita o tempo total,
+// pra uma proxy lenta não segurar o deploy; o que não deu tempo fica como está.
+export async function flagUnavailablePhotos(products, { verify = verifyImageUrl, concurrency = 20, budgetMs = 8 * 60 * 1000, now = Date.now } = {}) {
+  const startedAt = now()
+  const reasons = {}
+  let flagged = 0
+  let unchecked = 0
+  await mapWithConcurrency(products, concurrency, async (product) => {
+    if (now() - startedAt > budgetMs) {
+      unchecked++
+      return
+    }
+    const { reason } = await verify(product.awImageUrl)
+    reasons[reason] = (reasons[reason] || 0) + 1
+    if (reason !== 'broken') return
+    flagged++
+    product.photoUnavailable = true
+    product.awImageUrl = UNAVAILABLE_PHOTO_URL
+    for (const field of OTHER_PHOTO_FIELDS) if (product[field]) product[field] = ''
+  })
+  return { flagged, unchecked, reasons, seconds: Math.round((now() - startedAt) / 1000) }
 }
 
 // Roda `fn` sobre `items` com no máximo `limit` chamadas em paralelo — usado

@@ -9,6 +9,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isRealImageUrl } from './lib/images.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -31,7 +32,8 @@ function weekNumber(date) {
 // CDN do lojista). Como só escolhemos até 10 itens, dá pra conferir de
 // verdade em vez de só confiar no campo.
 async function hasReachableImage(url) {
-  if (!url) return false
+  // inclui o nosso aviso "Foto indisponível", que responderia como imagem válida
+  if (!isRealImageUrl(url)) return false
   try {
     const res = await fetch(url, { method: 'HEAD' })
     if (!res.ok) return false

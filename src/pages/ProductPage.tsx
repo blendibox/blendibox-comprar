@@ -7,6 +7,7 @@ import { BadgeCheck, Check, Heart, MessageCircle, Plus, Ticket } from '../compon
 import { fetchCoupons, fetchMerchants, fetchProduct } from '../lib/api'
 import { clearInitialData, peekInitialData } from '../lib/initialData'
 import { getGalleryImages } from '../lib/images'
+import { useBrokenPhotos } from '../hooks/useBrokenPhotos'
 import type { CouponEntry, Product, ProductIndexEntry } from '../types/product'
 import {
   DiscountBadge,
@@ -134,6 +135,9 @@ export function ProductPage() {
 
   const { isSelected, toggle, isFull } = useComparator()
   const { isFavorite, toggle: toggleFavorite } = useFavorites()
+  // Fotos adicionais que não abrem pra este visitante saem da galeria. A primeira
+  // (principal) nunca é escondida.
+  const brokenPhotos = useBrokenPhotos(product ? getGalleryImages(product).slice(1) : [])
 
   if (state === 'loading') return <p className="status">Carregando produto...</p>
   if (state === 'error' || !product) {
@@ -145,7 +149,7 @@ export function ProductPage() {
   const isWhatsappReseller = product.awDeepLink?.startsWith('https://wa.me/')
   const selected = isSelected(product.merchantSlug, product.slug)
   const favorited = isFavorite(product.merchantSlug, product.slug)
-  const galleryImages = getGalleryImages(product)
+  const galleryImages = getGalleryImages(product).filter((url, index) => index === 0 || !brokenPhotos.has(url))
   const mainImage = (activeImage && galleryImages.includes(activeImage) ? activeImage : galleryImages[0]) || product.awImageUrl
   // Data real da última checagem de preço (último ponto gravado por
   // scripts/update-price-history.mjs, que roda a cada build) — reflete a

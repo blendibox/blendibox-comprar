@@ -108,6 +108,8 @@ function rankTopDrops(products, maxItems) {
   const perMerchant = new Map()
   const items = []
   for (const p of qualifying) {
+    // sem foto no momento: conta no total, mas não vira cartão de destaque
+    if (p.photoUnavailable) continue
     const count = perMerchant.get(p.merchantSlug) ?? 0
     if (count >= TOP_DROPS_MAX_PER_MERCHANT) continue
     perMerchant.set(p.merchantSlug, count + 1)
@@ -166,10 +168,12 @@ async function main() {
   const minHistoryDays =
     Number(process.env.VERIFIED_MIN_HISTORY_DAYS) || verifiedMinHistoryDays(new Date().toISOString().slice(0, 10))
 
+  // destaques da home só com foto (produto sem foto no momento fica de fora)
+  const withPhoto = index.filter((p) => !p.photoUnavailable)
   const highlights = {
-    featured: pickFeatured(index, merchants),
-    priceDrops: pickPriceDrops(index),
-    recentSales: pickRecentSales(socialProof, index),
+    featured: pickFeatured(withPhoto, merchants),
+    priceDrops: pickPriceDrops(withPhoto),
+    recentSales: pickRecentSales(socialProof, withPhoto),
     // Total real de produtos com queda de preço válida (não só os ~10 do
     // carrossel) — usado na linha de "prova de valor" do hero da home. Mesma
     // definição do carrossel acima (não exige "verificada" — ver pickPriceDrops).
