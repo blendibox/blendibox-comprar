@@ -29,6 +29,7 @@ import {
   flagUnavailablePhotos,
 } from './lib/images.mjs'
 import { decodeHtmlEntities } from './lib/htmlEntities.mjs'
+import { stripStoreCode } from './lib/stripStoreCode.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -230,6 +231,9 @@ const IMAGE_FIELDS = [
 // HTML crua aqui ("Incompar&aacute;veis" em vez de "Incomparáveis").
 const TEXT_FIELDS = ['productName', 'description', 'merchantCategory', 'categoryName', 'color', 'size', 'material', 'brandName', 'productType']
 
+// Quantas descrições chegaram com CSS/código da loja e foram limpas (por loja)
+const cleanedDescriptions = new Map()
+
 function mapRow(row) {
   const mapped = {}
   for (const [csvKey, value] of Object.entries(row)) {
@@ -244,6 +248,12 @@ function mapRow(row) {
     } else {
       mapped[key] = value
     }
+  }
+  const cleaned = stripStoreCode(mapped.description)
+  if (cleaned !== mapped.description) {
+    mapped.description = cleaned
+    const count = cleanedDescriptions.get(mapped.merchantName) || { total: 0, empty: 0 }
+    cleanedDescriptions.set(mapped.merchantName, { total: count.total + 1, empty: count.empty + (cleaned ? 0 : 1) })
   }
   return mapped
 }
@@ -650,6 +660,9 @@ async function main() {
     console.log(`[imagens] verificação ao vivo concluída em ${elapsedSec}s — motivos: ${JSON.stringify(reasonCounts)}`)
   }
 
+  for (const [name, { total, empty }] of cleanedDescriptions) {
+    console.log(`[descrições] ${name}: ${total} com CSS/código da loja limpos (${empty} sem nenhum texto de verdade)`)
+  }
   if (skippedNoImage > 0) {
     console.log(
       `[imagens] ${skippedNoImage} produtos sem foto real ignorados (placeholder ou campo vazio)` +
