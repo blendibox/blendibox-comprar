@@ -216,9 +216,11 @@ async function fetchApiRows(seenAsins) {
   return rows
 }
 
+// Catálogo manual sai SEM preço (2026-12-03): o valor anotado na planilha envelhece
+// e o site mostrava como se fosse do dia; as páginas mostram "Ver preço na Amazon".
+// A coluna "price" continua no CSV, mas não é publicada.
 function mapManualRow(row, partnerTag) {
   const asin = row.asin?.trim()
-  const price = row.price ? Number(String(row.price).replace(',', '.')) : ''
   const deepLink = `https://www.amazon.com.br/dp/${asin}?tag=${partnerTag}`
   const rating = row.rating ? Number(String(row.rating).replace(',', '.')) : ''
   const reviews = row.reviews ? Number(String(row.reviews).replace(/\./g, '').replace(',', '.')) : ''
@@ -231,19 +233,19 @@ function mapManualRow(row, partnerTag) {
     merchant_image_url: row.image ?? '',
     description: row.description ?? '',
     merchant_category: 'Livros',
-    search_price: price,
+    search_price: '',
     merchant_name: 'Amazon BR',
     merchant_id: 'amazon',
     category_name: 'Livros',
     category_id: 'livros',
     aw_image_url: row.image ?? '',
     currency: 'BRL',
-    store_price: price,
+    store_price: '',
     delivery_cost: '',
     merchant_deep_link: deepLink,
     language: 'pt',
     last_updated: new Date().toISOString(),
-    display_price: price,
+    display_price: '',
     data_feed_id: 'amazon-books-manual',
     alternate_image_two: '',
     reviews,

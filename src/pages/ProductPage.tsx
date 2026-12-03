@@ -3,8 +3,9 @@ import { Navigate, useParams } from 'react-router-dom'
 import { usePinterestEvent } from '../hooks/usePinterestEvent'
 import { pinterestProductParams } from '../lib/pinterest'
 import { Link } from '../components/Link'
-import { BadgeCheck, Check, Heart, MessageCircle, Plus, Ticket } from '../components/Icon'
-import { fetchCoupons, fetchMerchants, fetchProduct } from '../lib/api'
+import { BadgeCheck, Check, Clock, Heart, MessageCircle, Plus, Ticket } from '../components/Icon'
+import { fetchCoupons, fetchMerchants, fetchMeta, fetchProduct } from '../lib/api'
+import { priceFreshnessText } from '../lib/priceFreshness'
 import { clearInitialData, peekInitialData } from '../lib/initialData'
 import { getGalleryImages } from '../lib/images'
 import { useBrokenPhotos } from '../hooks/useBrokenPhotos'
@@ -99,6 +100,17 @@ export function ProductPage() {
     fetchCoupons().then(setCoupons).catch(() => setCoupons([]))
   }, [])
 
+  // Horário da coleta do preço: vem junto no HTML pré-renderizado; numa navegação
+  // dentro do site o JSON do produto não traz, então sai do meta.json.
+  const [metaCollectedAt, setMetaCollectedAt] = useState<string | null>(null)
+  const needsCollectedAt = product !== null && !product.collectedAt
+  useEffect(() => {
+    if (!needsCollectedAt) return
+    fetchMeta()
+      .then((meta) => setMetaCollectedAt(meta.generatedAt ?? null))
+      .catch(() => setMetaCollectedAt(null))
+  }, [needsCollectedAt])
+
   // product.similar no JSON gravado só tem {slug, merchantSlug} (ver
   // scripts/fetch-feeds.mjs — o snapshot completo duplicado 6x por produto
   // era ~70% do tamanho do JSON individual). No SSR, scripts/prerender.mjs já
@@ -147,14 +159,11 @@ export function ProductPage() {
   }
 
   const isWhatsappReseller = product.awDeepLink?.startsWith('https://wa.me/')
+  const hasPrice = product.searchPrice != null
   const selected = isSelected(product.merchantSlug, product.slug)
   const favorited = isFavorite(product.merchantSlug, product.slug)
   const galleryImages = getGalleryImages(product).filter((url, index) => index === 0 || !brokenPhotos.has(url))
   const mainImage = (activeImage && galleryImages.includes(activeImage) ? activeImage : galleryImages[0]) || product.awImageUrl
-  // Data real da última checagem de preço (último ponto gravado por
-  // scripts/update-price-history.mjs, que roda a cada build) — reflete a
-  // realidade (build diário) em vez de uma alegação genérica de frequência.
-  const lastPriceCheck = product.priceHistory?.length ? product.priceHistory[product.priceHistory.length - 1].date : null
   // Menor preço nos últimos 90 dias (janela padrão de referência pra "menor
   // preço" no e-commerce brasileiro) — texto visível e renderizado no
   // servidor (sem depender do useEffect/"agora" do gráfico), pra ter
@@ -166,8 +175,8 @@ export function ProductPage() {
   // de hidratação #418 já visto antes neste projeto quando o cálculo
   // dependia do relógio de quem renderiza. product.lastUpdated seria o dado
   // ideal, mas vem vazio em parte do feed (ex: LG) — por isso usa o mais
-  // recente entre ele e a última data do próprio priceHistory (que sempre
-  // existe aqui, mesma lógica de lastPriceCheck acima) como fallback.
+  // recente entre ele e a última data do próprio priceHistory (gravado por
+  // scripts/update-price-history.mjs, que sempre existe aqui) como fallback.
   const lowestPricePoint = (() => {
     if (!product.priceHistory?.length) return null
     const historyLastIso = product.priceHistory[product.priceHistory.length - 1].date
@@ -307,26 +316,36 @@ export function ProductPage() {
             </a>
           </h1>
           <SeasonalTag eligible={product.priceDropVerified === true || highlightCoupon != null} vertical={product.vertical} />
-          <div className="product-detail__price">
-            <OriginalPrice storePrice={product.storePrice} searchPrice={product.searchPrice} currency={product.currency} />
-            {formatPrice(product.searchPrice, product.currency)}
-            <DiscountBadge
-              storePrice={product.storePrice}
-              searchPrice={product.searchPrice}
-              discountPercentage={product.discountPercentage}
-            />
-            <PriceDropBadge priceDropPercent={product.priceDropPercent} href={product.awDeepLink} />
-            {product.priceDropVerified === true && <LowestPriceBadge days={product.lowestPriceDays} />}
-            {merchantCoupons.length > 0 && (
-              <Link to={`/cupons/${product.merchantSlug}`} className="product-detail__coupon-badge">
-                <Ticket size={14} aria-hidden="true" /> Cupom {product.merchantDisplayName}
-              </Link>
-            )}
-          </div>
-          <div className="freshness-badge">
-            <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-            {lastPriceCheck ? ` Preço verificado em ${formatSimpleDateBr(lastPriceCheck)}` : ' Preço verificado diariamente'}
-          </div>
+          {/* sem preço (ex.: livros do catálogo manual) não há valor nem data pra mostrar:
+              o botão abaixo vira "Ver preço na <loja>" */}
+          {(hasPrice || merchantCoupons.length > 0) && (
+            <div className="product-detail__price">
+              {hasPrice && (
+                <>
+                  <OriginalPrice storePrice={product.storePrice} searchPrice={product.searchPrice} currency={product.currency} />
+                  {formatPrice(product.searchPrice, product.currency)}
+                  <DiscountBadge
+                    storePrice={product.storePrice}
+                    searchPrice={product.searchPrice}
+                    discountPercentage={product.discountPercentage}
+                  />
+                  <PriceDropBadge priceDropPercent={product.priceDropPercent} href={product.awDeepLink} />
+                  {product.priceDropVerified === true && <LowestPriceBadge days={product.lowestPriceDays} />}
+                </>
+              )}
+              {merchantCoupons.length > 0 && (
+                <Link to={`/cupons/${product.merchantSlug}`} className="product-detail__coupon-badge">
+                  <Ticket size={14} aria-hidden="true" /> Cupom {product.merchantDisplayName}
+                </Link>
+              )}
+            </div>
+          )}
+          {hasPrice && (
+            <div className="freshness-badge">
+              <Clock size={14} strokeWidth={2.5} aria-hidden="true" />
+              <span>{priceFreshnessText(product, product.collectedAt ?? metaCollectedAt)}</span>
+            </div>
+          )}
           {highlightCoupon && (
             <div className="product-detail__coupon-highlight">
               <Ticket size={18} aria-hidden="true" />
@@ -343,7 +362,7 @@ export function ProductPage() {
               target="_blank"
               rel="noopener noreferrer sponsored"
             >
-              {isWhatsappReseller ? 'Comprar pelo WhatsApp' : 'Ver produto na '}
+              {isWhatsappReseller ? 'Comprar pelo WhatsApp' : hasPrice ? 'Ver produto na ' : 'Ver preço na '}
               {!isWhatsappReseller && product.merchantDisplayName}
             </a>
           </div>
@@ -358,7 +377,7 @@ export function ProductPage() {
           )}
           <ShareBar
             url={`${SITE_URL}/${product.merchantSlug}/${product.slug}/`}
-            title={`${product.productName} por ${formatPrice(product.searchPrice, product.currency)} na ${product.merchantDisplayName}`}
+            title={`${product.productName}${hasPrice ? ` por ${formatPrice(product.searchPrice, product.currency)}` : ''} na ${product.merchantDisplayName}`}
           />
 
           {product.priceHistory && product.priceHistory.length > 1 && (

@@ -309,7 +309,9 @@ function productJsonLd(product, canonical) {
     itemListElement: breadcrumbItems,
   }
 
-  return [productLd, breadcrumbLd]
+  // sem preço não há oferta pra declarar (o Google recusa Offer sem price): fica só
+  // o caminho de navegação
+  return product.searchPrice == null ? [breadcrumbLd] : [productLd, breadcrumbLd]
 }
 
 // FAQ das páginas de cupom por loja — TEM QUE bater com o texto visível em
@@ -600,7 +602,10 @@ async function main() {
     const canonical = isCanonicalSelf
       ? `${SITE_URL}${routePath}/`
       : `${SITE_URL}/${product.merchantSlug}/${product.canonicalSlug}/`
-    const description = `Compare o menor preço de ${product.productName} na ${product.merchantDisplayName}. Veja detalhes e produtos similares no Compare Ofertas.`
+    const description =
+      product.searchPrice == null
+        ? `Veja detalhes de ${product.productName} e confira o preço atual na ${product.merchantDisplayName}. Produtos similares no Compare Ofertas.`
+        : `Compare o menor preço de ${product.productName} na ${product.merchantDisplayName}. Veja detalhes e produtos similares no Compare Ofertas.`
     const category = categoryLabel(product.merchantCategory)
     // Categoria entra no título só quando existe E não é redundante (produto
     // já mencionando o próprio termo da categoria no nome não ganha nada
@@ -611,7 +616,10 @@ async function main() {
       template,
       renderRoute,
       routePath,
-      initialData: product,
+      // collectedAt = quando o catálogo foi coletado, pro selo ao lado do preço. Vai só
+      // no HTML (não no JSON de cada produto); num rebuild com catálogo em cache o
+      // meta.json mantém a data antiga, que é a certa.
+      initialData: { ...product, collectedAt: homeMeta.generatedAt },
       head: {
         title: buildProductTitle(product.productName, titleCategory, product.merchantDisplayName),
         description,

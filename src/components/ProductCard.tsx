@@ -214,7 +214,11 @@ export function ProductCard({
         <h3 className="product-card__name">{product.productName}</h3>
         <div className="product-card__prices">
           <OriginalPrice storePrice={product.storePrice} searchPrice={product.searchPrice} currency={product.currency} />
-          <span className="product-card__price">{formatPrice(product.searchPrice, product.currency)}</span>
+          {product.searchPrice == null ? (
+            <span className="product-card__price product-card__price--ask">Ver preço na loja</span>
+          ) : (
+            <span className="product-card__price">{formatPrice(product.searchPrice, product.currency)}</span>
+          )}
         </div>
         {/* Só reforço visual — o card inteiro já é o link (<Link> acima),
             isso não é um <button> separado nem muda o destino do clique. */}

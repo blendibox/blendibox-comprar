@@ -28,6 +28,25 @@ export function formatBrDateTime(value: string | null | undefined): string | nul
   return `${day} às ${time}`
 }
 
+// "03/12/2026 às 02h58" (horário de Brasília), a partir de um instante ISO. Montado
+// por partes, pra sair igual no build (UTC) e em qualquer navegador.
+export function formatCollectedAtBr(value: string | null | undefined): string | null {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  const parts = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: BR_TIME_ZONE,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('day')}/${get('month')}/${get('year')} às ${get('hour')}h${get('minute')}`
+}
+
 // Dias de calendário (em Brasília) entre `now` e o vencimento: 0 = vence hoje.
 // null se a data for inválida ou já tiver passado.
 export function daysUntilBrDate(value: string | null | undefined, now: Date): number | null {

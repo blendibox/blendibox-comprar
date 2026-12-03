@@ -1600,6 +1600,11 @@ a {
   color: var(--color-green);
 }
 
+/* produto sem preço publicado (catálogo manual): frase no lugar do valor */
+.product-card__price--ask {
+  font-size: 13px;
+}
+
 /* Só reforço visual de que o card inteiro é clicável — não é um <button>
    separado, não muda destino nenhum, só deixa a intenção de clique mais
    óbvia (padrão de widgets de oferta patrocinada). */
@@ -1796,9 +1801,14 @@ a {
   font-weight: 600;
   color: #115e59;
   background: #ecfdf5;
-  border-radius: 999px;
+  /* a frase quebra em duas linhas no celular: canto menos arredondado que o de pílula */
+  border-radius: 12px;
   padding: 4px 10px;
   margin-bottom: 18px;
+}
+
+.freshness-badge svg {
+  flex-shrink: 0;
 }
 
 .product-detail__actions {

@@ -57,6 +57,9 @@ export interface Product {
   lastUpdated: string
   displayPrice: number | null
   dataFeedId: string
+  // Quando o catálogo foi coletado (meta.generatedAt). Só vem no HTML
+  // pré-renderizado (scripts/prerender.mjs); na navegação interna sai do meta.json.
+  collectedAt?: string
   alternateImageTwo: string
   // Campos de imagem alternativa do feed Awin — usados só como fallback em
   // scripts/lib/images.mjs (pickRealImage) quando awImageUrl/merchantImageUrl

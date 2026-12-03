@@ -168,7 +168,9 @@ function buildItemXml(product, promotionBucket) {
   // awImageUrl não é placeholder (pickRealImage) — mas large_image é uma
   // coluna separada, então valida ela aqui antes de preferi-la.
   const mainImage = feedImageUrl(isRealImageUrl(product.largeImage) ? product.largeImage : product.awImageUrl)
-  if (!price || !product.productName || !mainImage) return null
+  // sem preço (ex.: livros do catálogo manual) o item fica fora: Number(null) é 0 e
+  // sairia "0.00 BRL" no feed
+  if (product.searchPrice == null || !price || !product.productName || !mainImage) return null
 
   const id = `${product.merchantSlug}-${product.merchantProductId || product.slug}`
   const link = `${SITE_URL}/${product.merchantSlug}/${product.slug}/`
