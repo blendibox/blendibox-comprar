@@ -36,6 +36,9 @@ const MARROM = cor('maxi-bolsa-puffer-blendibox-marrom-bbxmaxipuff-marrom', 'max
 
 const link = (item: BlogProductShowcaseItem, label: string) => `[${label}](${item.href})`
 
+const AQUA_SPLASH = '/blog/aqua-splash-cor-do-ano-2027-pantone/'
+const PANTONE_COMUNICADO = 'https://www.pantone.com.br/artigos/press-release/press-release-cor-do-ano-2027/'
+
 const PANTONE_VERAO_2027 =
   'https://www.pantone.com.br/artigos/fashion-color-trend-report/lancamento-do-fashion-color-trend-report-verao-2027-as-top-colors-da-nyfw/'
 
@@ -44,7 +47,7 @@ export const coresTendenciaVerao2027ECorDoAno: BlogPost = {
   title: 'Cores tendência do verão 2027 e a cor do ano: o que já foi anunciado',
   metaTitle: 'Cores Tendência Verão 2027 e Cor do Ano: Paleta Pantone | Compare Ofertas',
   metaDescription:
-    'As 10 cores do verão 2027 da Pantone, as cores do ano 2027 já anunciadas (a da Pantone sai em dezembro) e tons parecidos em bolsas. Veja a paleta.',
+    'As 10 cores do verão 2027 da Pantone, a cor do ano 2027 (Aqua Splash) e as de outras marcas, com tons parecidos em bolsas. Veja a paleta.',
   keyword: 'cores tendência verão 2027',
   secondaryKeywords: [
     'cor do ano 2027',
@@ -55,35 +58,37 @@ export const coresTendenciaVerao2027ECorDoAno: BlogPost = {
     'azul elétrico 2027',
   ],
   publishedAt: '2026-10-30',
+  updatedAt: '2026-12-06',
   excerpt:
-    'A Pantone já divulgou a paleta do verão 2027, mas a cor do ano ainda não saiu. Veja o que já foi anunciado, o que falta e como levar cada cor pra uma bolsa.',
+    'A paleta Pantone do verão 2027, a cor do ano Aqua Splash e as escolhas de outras marcas. Veja cada uma e como levar as cores pra uma bolsa.',
   blocks: [
     {
       type: 'p',
-      text: `Quem está montando o look do verão já pode olhar a paleta: em 10 de setembro de 2026, durante a Semana de Moda de Nova York, a Pantone divulgou o [relatório de cores da primavera/verão 2027](${PANTONE_VERAO_2027}), que a Pantone Brasil chama de "Verão 2027". Já a cor do ano tem uma pegadinha: a Pantone ainda não anunciou a de 2027.`,
+      text: `Quem está montando o look do verão já pode olhar a paleta: em 10 de setembro de 2026, durante a Semana de Moda de Nova York, a Pantone divulgou o [relatório de cores da primavera/verão 2027](${PANTONE_VERAO_2027}), que a Pantone Brasil chama de "Verão 2027". A cor do ano veio depois: em 1º de dezembro, a Pantone anunciou o [Aqua Splash](${AQUA_SPLASH}) para 2027.`,
     },
     {
       type: 'p',
-      text: 'Neste guia você vê o que já saiu, o que ainda falta e como levar cada cor pra uma bolsa de verdade — com a foto e o link de cada tom citado.',
+      text: 'Neste guia você vê o que foi anunciado e como levar as cores pra uma bolsa de verdade — com a foto e o link de cada tom citado.',
     },
     {
       type: 'quote',
       text: 'Transparência: a Blendibox é a nossa própria loja, a mesma marca por trás do Compare Ofertas — por isso usamos as bolsas dela como exemplo. E um aviso importante: as bolsas NÃO são as cores oficiais da Pantone. São tons próximos, escolhidos a olho a partir das fotos; a cor real pode variar um pouco da que você vê na tela.',
     },
 
-    { type: 'h2', text: 'A cor do ano 2027: o que já foi anunciado (e o que ainda não)' },
+    { type: 'h2', text: 'A cor do ano 2027: Pantone e outras marcas' },
     {
       type: 'p',
-      text: 'Pantone: ainda não. A empresa costuma revelar a cor do ano na primeira semana de dezembro (a de 2026 foi o Cloud Dancer, um branco suave e quente) e, até esta publicação, em 30 de outubro de 2026, a de 2027 não saiu. Qualquer cor apresentada hoje como "a cor do ano 2027 da Pantone" é palpite. Vamos atualizar este artigo assim que a oficial for divulgada.',
+      text: `Pantone: **PANTONE 14-4812 Aqua Splash**, um azul-esverdeado aquático, anunciado em 1º de dezembro de 2026. O significado, as paletas e produtos em tons parecidos estão no [artigo sobre o Aqua Splash](${AQUA_SPLASH}).`,
     },
     {
       type: 'p',
-      text: 'Enquanto isso, a consultoria de tendências WGSN (em parceria com a Coloro) e várias marcas de tinta já escolheram as cores delas para 2027:',
+      text: 'A consultoria de tendências WGSN (em parceria com a Coloro) e várias marcas de tinta tinham escolhido as delas antes:',
     },
     {
       type: 'table',
       headers: ['Quem anunciou', 'Cor do ano 2027', 'Tom parecido em bolsa'],
       rows: [
+        ['Pantone (dez/2026)', 'Aqua Splash: azul-esverdeado claro, de água', 'sem par na vitrine hoje'],
         ['WGSN + Coloro', 'Luminous Blue: azul vivo, entre o lápis-lazúli e o cobalto', link(NEC_AZUL_COBALTO, 'Nécessaire Azul Cobalto')],
         ['Behr (ago/2026)', 'Grounded: oliva-musgo acinzentado, um "neutro vivo"', link(VERDE_OLIVA, 'Maxi Bolsa Verde Oliva')],
         ['Sherwin-Williams (set/2026)', 'Celery: verde claro e arejado, com fundo amarelado', 'sem par na vitrine hoje'],
@@ -228,13 +233,14 @@ export const coresTendenciaVerao2027ECorDoAno: BlogPost = {
     },
     {
       type: 'p',
-      text: 'Quer ver todas as cores disponíveis? Veja [todas as bolsas da Blendibox](/blendibox/). Voltamos a esta página quando a Pantone anunciar a cor do ano 2027.',
+      text: 'Quer ver todas as cores disponíveis? Veja [todas as bolsas da Blendibox](/blendibox/). E sobre a cor do ano da Pantone, leia [Aqua Splash, a cor do ano 2027](/blog/aqua-splash-cor-do-ano-2027-pantone/).',
     },
 
     { type: 'h2', text: 'Fontes' },
     {
       type: 'ul',
       items: [
+        `[Pantone Brasil: comunicado de imprensa da Cor do Ano 2027](${PANTONE_COMUNICADO}) (1º de dezembro de 2026)`,
         `[Pantone Brasil: Fashion Color Trend Report Verão 2027](${PANTONE_VERAO_2027}) (lista oficial das 10 cores de destaque e dos 5 tons atemporais, com os códigos)`,
         '[Color Combinations: cores do ano 2027 anunciadas até 16/10/2026](https://colorcombinations.org/trends/color-trends-2027/) (levantamento das cores do ano de marcas e consultorias)',
         '[Color Indicator: tendências de cor para 2027](https://colorindicator.com/academy/2027-color-trends) (panorama das previsões)',
@@ -244,7 +250,7 @@ export const coresTendenciaVerao2027ECorDoAno: BlogPost = {
   faq: [
     {
       q: 'Qual é a cor do ano 2027?',
-      a: 'A cor do ano da Pantone para 2027 ainda não foi anunciada; a revelação costuma acontecer na primeira semana de dezembro. Enquanto isso, outras fontes já escolheram as suas: a WGSN com a Coloro apontou o Luminous Blue, a Behr o Grounded, a Sherwin-Williams o Celery e a Benjamin Moore o Webster Green.',
+      a: 'A da Pantone é a PANTONE 14-4812 Aqua Splash, um azul-esverdeado aquático, anunciada em 1º de dezembro de 2026. Outras fontes escolheram as suas: a WGSN com a Coloro apontou o Luminous Blue, a Behr o Grounded, a Sherwin-Williams o Celery e a Benjamin Moore o Webster Green.',
     },
     {
       q: 'Quais são as cores do verão 2027?',
@@ -264,8 +270,8 @@ export const coresTendenciaVerao2027ECorDoAno: BlogPost = {
     },
     {
       q: 'Quando a Pantone anuncia a cor do ano?',
-      a: 'Costuma ser no início de dezembro do ano anterior. A cor de 2026, por exemplo, foi o Cloud Dancer, um branco suave e quente. A de 2027 é esperada para a primeira semana de dezembro de 2026, e atualizaremos este artigo quando sair.',
+      a: 'Costuma ser no início de dezembro do ano anterior. A de 2027, o Aqua Splash, saiu em 1º de dezembro de 2026; a de 2026 foi o Cloud Dancer, um branco suave e quente.',
     },
   ],
-  relatedSlugs: ['brazilcore-moda-copa-do-mundo-2026', 'ideias-de-presente-de-natal'],
+  relatedSlugs: ['aqua-splash-cor-do-ano-2027-pantone', 'brazilcore-moda-copa-do-mundo-2026', 'ideias-de-presente-de-natal'],
 }

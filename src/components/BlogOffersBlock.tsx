@@ -48,18 +48,25 @@ export function BlogOffersBlock({
   return (
     <div className="blog-offers">
       {[...platforms].map(([platform, list]) => (
-        <section key={platform} aria-label={`Ofertas para ${platform}`}>
+        <section key={platform} aria-label={platform}>
           <p className="blog-offers__platform">{platform}</p>
           <ul>
             {list.map((offer) => (
               <li key={`${offer.merchantSlug}/${offer.slug}`}>
                 <Link to={`/${offer.merchantSlug}/${offer.slug}/`} className="blog-offers__item">
                   {offer.imageUrl ? <img src={offer.imageUrl} alt="" width={72} height={72} loading="lazy" decoding="async" /> : <span />}
-                  <span className="blog-offers__info">
-                    <strong>{offer.merchantName}</strong>
-                    <span>{`Edição ${offer.edition}`}</span>
-                    <span className="blog-offers__kind">{offer.kind ? OFFER_KIND_LABEL[offer.kind] : 'Confira na loja o que vem'}</span>
-                  </span>
+                  {offer.edition ? (
+                    <span className="blog-offers__info">
+                      <strong>{offer.merchantName}</strong>
+                      <span>{`Edição ${offer.edition}`}</span>
+                      <span className="blog-offers__kind">{offer.kind ? OFFER_KIND_LABEL[offer.kind] : 'Confira na loja o que vem'}</span>
+                    </span>
+                  ) : (
+                    <span className="blog-offers__info">
+                      <strong>{offer.name}</strong>
+                      <span>{`${offer.merchantName} · na foto: ${offer.note}`}</span>
+                    </span>
+                  )}
                   <span className="blog-offers__price">
                     <strong>{offer.price.toLocaleString('pt-BR', BRL)}</strong>
                     <span>Ver oferta →</span>

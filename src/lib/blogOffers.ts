@@ -11,7 +11,7 @@ export interface OfferDetails {
   kind: OfferKind
 }
 
-export interface BlogOffer extends OfferDetails {
+export interface BlogOffer {
   slug: string
   merchantSlug: string
   merchantName: string
@@ -19,6 +19,13 @@ export interface BlogOffer extends OfferDetails {
   price: number
   // foto do produto que a própria loja manda no feed
   imageUrl: string
+  // título do grupo na lista (a plataforma, nos jogos; a família de tom, nas cores)
+  platform: string
+  // listas de jogos (OfferListRule)
+  edition?: string
+  kind?: OfferKind
+  // listas escolhidas à mão (OfferPick): o que se vê na foto
+  note?: string
 }
 
 export interface BlogOffersData {
@@ -63,6 +70,35 @@ const gtaVi: OfferListRule = {
 }
 
 export const OFFER_LISTS: Record<string, OfferListRule> = { 'gta-vi': gtaVi }
+
+// Listas escolhidas à mão, quando o nome do produto não basta (cor se escolhe
+// olhando a foto). Preço, nome e foto continuam vindo do catálogo do dia: se o
+// produto sair do catálogo, sai da lista e o build avisa no log.
+export interface OfferPick {
+  merchantSlug: string
+  slug: string
+  group: string
+  note: string
+}
+
+const VIVO = 'Turquesa: mais intenso que a Aqua Splash'
+const DISCRETO = 'Claros e discretos'
+
+const pick = (group: string, merchantSlug: string, slug: string, note: string): OfferPick => ({ merchantSlug, slug, group, note })
+
+export const OFFER_PICKS: Record<string, OfferPick[]> = {
+  // fotos conferidas em 04/12/2026
+  'aqua-splash': [
+    pick(VIVO, 'zeenow', 'comedouro-alto-pet-games-cat-eat-verde-agua-para-gatos-u-10302', 'ciano bem vivo'),
+    pick(VIVO, 'mobly', 'cabideiro-prisma-turquesa-pla-va979ac56nuhmob', 'turquesa puxado pro verde'),
+    pick(VIVO, 'mobly', 'puff-redondo-copenhage-veludo-verde-agua-pla-mo895up70alxmob', 'veludo turquesa, mais fechado'),
+    pick(VIVO, 'motorola', 'smartphone-motorola-moto-g37-5g-128gb-4gb-ram-8gb-ram-boost-camera-50-mp-tela-6-1966', 'traseira turquesa, um pouco mais escura'),
+    pick(VIVO, 'gigantec', 'console-nintendo-switch-lite-32gb-turquesa-hbh-s-baza1-32026', 'turquesa brilhante'),
+    pick(DISCRETO, 'vivara', 'porta-cartoes-life-em-couro-verde-agua-bebe-e-azul-bebe-di00005311', 'azul e verde bem clarinhos'),
+    pick(DISCRETO, 'vivara', 'anel-life-my-stone-em-prata-925-com-calcedonia-aquamarine-al00098800', 'pedra azul-água, mais azulada'),
+    pick(DISCRETO, 'kabum', 'kindle-amazon-12-geracao-16gb-wi-fi-tela-6-papel-eletronico-antirreflexo-verde-a-1084214', 'verde-água acinzentado'),
+  ],
+}
 
 export const OFFER_KIND_LABEL: Record<'caixa' | 'digital', string> = {
   caixa: 'Caixa com código, sem disco',

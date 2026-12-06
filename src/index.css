@@ -3697,6 +3697,112 @@ a {
   }
 }
 
+/* Amostra de cor dentro de artigo do blog (bloco 'swatch') */
+.blog-post__body figure.blog-post__swatch {
+  max-width: 340px;
+  margin: 8px 0 24px;
+  border: 1px solid #e2e5ea;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.blog-post__swatch > div {
+  height: 180px;
+}
+
+.blog-post__swatch figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+}
+
+.blog-post__swatch strong {
+  color: var(--color-navy);
+  font-size: 18px;
+}
+
+.blog-post__swatch span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.blog-post__swatch small {
+  margin-top: 4px;
+  color: #5b6678;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Paleta de cores dentro de artigo do blog (bloco 'palette'): 4 por linha, como
+   nos cartões originais; a cor principal ganha contorno. */
+.blog-post__body ul.blog-post__palette {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-post__body .blog-post__palette li {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding-bottom: 8px;
+  border: 1px solid #e2e5ea;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.blog-post__body .blog-post__palette li.blog-post__palette-main {
+  border-color: var(--color-navy);
+  box-shadow: 0 0 0 1px var(--color-navy);
+}
+
+.blog-post__palette li > div {
+  aspect-ratio: 4 / 3;
+  margin-bottom: 6px;
+}
+
+.blog-post__palette strong,
+.blog-post__palette span {
+  padding: 0 8px;
+  line-height: 1.35;
+}
+
+.blog-post__palette strong {
+  color: var(--color-navy);
+  font-size: 12.5px;
+}
+
+.blog-post__palette span {
+  color: #5b6678;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 420px) {
+  .blog-post__body ul.blog-post__palette {
+    gap: 6px;
+  }
+
+  .blog-post__palette strong,
+  .blog-post__palette span {
+    padding: 0 4px;
+  }
+
+  .blog-post__palette strong {
+    font-size: 11px;
+  }
+
+  .blog-post__palette span {
+    font-size: 9.5px;
+  }
+}
+
 /* Bloco de ofertas dentro de artigo do blog (BlogOffersBlock) */
 .blog-offers {
   margin: 16px 0 24px;

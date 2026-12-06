@@ -30,10 +30,26 @@ export type BlogContentBlock =
   // sem rel="sponsored". Sem preço de propósito: o texto do artigo é estático e
   // o preço muda — quem quer o valor atual abre a página do produto.
   | { type: 'product-showcase'; items: BlogProductShowcaseItem[] }
+  // Amostra de cor (artigos sobre cores): o tom aparece na tela como bloco
+  // pintado, sem imagem de terceiros. note diz de onde veio o valor.
+  | { type: 'swatch'; hex: string; name: string; code: string; note: string }
+  // Paleta: várias cores lado a lado (nome e código embaixo de cada uma).
+  | { type: 'palette'; label: string; colors: BlogPaletteColor[] }
   // Ofertas do catálogo de hoje (preço, loja, o que vem), montadas no build a
   // partir das regras de src/lib/blogOffers.ts — preço nunca fica no texto.
   // searchHref/searchLabel: link pra busca (também é o que sobra sem ofertas).
   | { type: 'offers'; listId: string; searchHref: string; searchLabel: string }
+
+export type BlogPaletteColor = {
+  name: string
+  code: string
+  // valor aproximado pra tela; sem hex quando o tom é metálico
+  hex?: string
+  // degradê que imita o brilho dos metálicos (no lugar do hex)
+  gradient?: string
+  // a cor principal do artigo, destacada dentro da paleta
+  highlight?: boolean
+}
 
 export type BlogProductShowcaseItem = {
   href: string

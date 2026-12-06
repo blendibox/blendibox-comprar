@@ -27,13 +27,13 @@ async function loadRules() {
     logLevel: 'silent',
   })
   const source = Buffer.from(result.outputFiles[0].text).toString('base64')
-  return (await import(`data:text/javascript;base64,${source}`)).OFFER_LISTS
+  return import(`data:text/javascript;base64,${source}`)
 }
 
 const readJson = (file) => readFile(file, 'utf-8').then(JSON.parse)
 
 async function main() {
-  const rules = await loadRules()
+  const { OFFER_LISTS: rules, OFFER_PICKS: picks } = await loadRules()
   const index = await readJson(INDEX_PATH)
   const meta = await readJson(process.env.META_PATH || path.join(DATA_DIR, 'meta.json')).catch(() => null)
 
@@ -59,6 +59,32 @@ async function main() {
     offers.sort((a, b) => a.platform.localeCompare(b.platform) || a.price - b.price)
     lists[id] = offers
     console.log(`[blog] lista "${id}": ${offers.length} ofertas (${offers.map((o) => `${o.merchantSlug} ${o.kind ?? '?'}`).join(', ')})`)
+  }
+
+  // listas escolhidas à mão: mantém a ordem do artigo; o que saiu do catálogo
+  // (ou ficou sem preço) fica de fora e vira aviso no resumo do run
+  const byKey = new Map(index.map((entry) => [`${entry.merchantSlug}/${entry.slug}`, entry]))
+  for (const [id, list] of Object.entries(picks)) {
+    const offers = []
+    for (const pick of list) {
+      const entry = byKey.get(`${pick.merchantSlug}/${pick.slug}`)
+      if (!entry || !(entry.searchPrice > 0)) {
+        console.log(`::warning title=Produto fora do blog::Lista "${id}": /${pick.merchantSlug}/${pick.slug}/ saiu do catálogo ou está sem preço. Troque o produto em src/lib/blogOffers.ts.`)
+        continue
+      }
+      offers.push({
+        slug: entry.slug,
+        merchantSlug: entry.merchantSlug,
+        merchantName: entry.merchantDisplayName,
+        name: entry.productName,
+        price: entry.searchPrice,
+        imageUrl: entry.awImageUrl || '',
+        platform: pick.group,
+        note: pick.note,
+      })
+    }
+    lists[id] = offers
+    console.log(`[blog] lista "${id}": ${offers.length} de ${list.length} produtos escolhidos`)
   }
 
   await writeFile(OUTPUT, JSON.stringify({ generatedAt: meta?.generatedAt || new Date().toISOString(), lists }))

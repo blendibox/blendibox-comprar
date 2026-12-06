@@ -172,6 +172,30 @@ function Block({ block, url }: { block: BlogContentBlock; url: string }) {
           ))}
         </div>
       )
+    case 'swatch':
+      return (
+        <figure className="blog-post__swatch">
+          <div style={{ background: block.hex }} aria-hidden="true" />
+          <figcaption>
+            <strong>{block.name}</strong>
+            <span>{block.code}</span>
+            <small>{block.note}</small>
+          </figcaption>
+        </figure>
+      )
+    case 'palette':
+      return (
+        <ul className="blog-post__palette" aria-label={block.label}>
+          {block.colors.map((color) => (
+            <li key={color.code} className={color.highlight ? 'blog-post__palette-main' : undefined}>
+              <div style={{ background: color.gradient ?? color.hex }} aria-hidden="true" />
+              <strong>{color.name}</strong>
+              <span>{color.code}</span>
+              <span>{color.hex ?? 'metálico'}</span>
+            </li>
+          ))}
+        </ul>
+      )
     case 'offers': {
       const path = new URL(url).pathname
       return <BlogOffersBlock key={path + block.listId} path={path} listId={block.listId} searchHref={block.searchHref} searchLabel={block.searchLabel} />
