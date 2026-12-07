@@ -42,6 +42,12 @@ const EDITORIAL_HOSTS = new Set([
   'support.rockstargames.com',
   'www.playstation.com',
   'tecnoblog.net',
+  // fontes do artigo da Relaxmedic (o link de afiliado passa por awin1.com)
+  'relaxmedic.com.br',
+  'www.gruporelaxmedic.com.br',
+  // fontes oficiais do artigo de promoções e CDC
+  'www.planalto.gov.br',
+  'www.consumidor.gov.br',
 ])
 
 function isEditorialLink(href: string): boolean {

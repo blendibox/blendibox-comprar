@@ -27,12 +27,16 @@ import { aMeninaDosGravetosLivroSobreLutoEInventario } from './a-menina-dos-grav
 import { coresTendenciaVerao2027ECorDoAno } from './cores-tendencia-verao-2027-e-cor-do-ano'
 import { yesstyleNoBrasilComoComprarEPausaNosPedidos } from './yesstyle-no-brasil-como-comprar-e-pausa-nos-pedidos'
 import { gtaViOndeComprarMaisBarato } from './gta-vi-onde-comprar-mais-barato'
+import { relaxmedicEConfiavel } from './relaxmedic-e-confiavel'
+import { promocaoTemDireitoATrocaEDevolucao } from './promocao-tem-direito-a-troca-e-devolucao'
 import { aquaSplashCorDoAno2027Pantone } from './aqua-splash-cor-do-ano-2027-pantone'
 
 // Cada artigo mora no próprio arquivo (facilita adicionar/revisar um por vez).
 // Lista central agregada aqui, ordenada do mais recente pro mais antigo.
 export const blogPosts: BlogPost[] = [
   aquaSplashCorDoAno2027Pantone,
+  promocaoTemDireitoATrocaEDevolucao,
+  relaxmedicEConfiavel,
   gtaViOndeComprarMaisBarato,
   yesstyleNoBrasilComoComprarEPausaNosPedidos,
   coresTendenciaVerao2027ECorDoAno,
