@@ -1,0 +1,37 @@
+name: Recuperar vídeo no YouTube
+
+# Disparo só manual: reenvia pro YouTube um vídeo diário que saiu no Telegram mas
+# não subiu (ex.: refresh token vencido). Não gera vídeo, não publica no Telegram
+# e não toca no site (não usa o grupo "pages", então não cancela deploy).
+on:
+  workflow_dispatch:
+    inputs:
+      videos:
+        description: 'JSON: [{"post": 308, "description": "..."}] — post = número do vídeo em t.me/compareofertas (rodar uma vez só por post)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enviar pro YouTube
+        env:
+          # por variável de ambiente, nunca interpolado no comando
+          VIDEOS_JSON: ${{ inputs.videos }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: public
+        run: node scripts/recover-missed-youtube-uploads.mjs
