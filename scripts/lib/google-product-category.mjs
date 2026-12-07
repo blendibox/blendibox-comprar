@@ -227,7 +227,7 @@ const APPLIANCE_TITLE_START =
   /^(ar condicionado|ar portatil|split|lavadora|lava e seca|lava loucas|secadora|geladeira|refrigerador|freezer|frigobar|fogao|cooktop|forno|micro ondas|microondas|coifa|depurador|adega|cervejeira|monitor|smart tv|tv|televisao|soundbar|projetor|aspirador|purificador|climatizador|combo|kit|maquina de lavar|notebook|computador|all in one|fone|headset|caixa de som|liquidificador|batedeira|cafeteira|fritadeira|air fryer)\b/
 const PART_OF_SCREEN = /\b(tv|televisao|monitor|all in one|soundbar|audio)\b/
 
-const NOT_PART_MERCHANTS = new Set(['mobly', 'spicy'])
+const NOT_PART_MERCHANTS = new Set(['mobly', 'spicy', 'carraro'])
 
 function isSparePart(rawTitle, text) {
   if (PART_FOR_APPLIANCE.test(text)) return true
@@ -246,6 +246,33 @@ const MERCHANT_RULES = {
     [/\b(capa protetora|premium case|capinha)\b/, 2353], // Estojos para telefones celulares
     [/\bcarregador\b/, 505295], // Carregadores e adaptadores de energia
     [/\bmoto pen\b/, 5308], // Canetas Stylus
+  ],
+  // Móveis da Carraro (cozinha, sala de jantar, quarto). A ordem importa: kit/conjunto de
+  // cadeiras ou banquetas é o assento, mas "conjunto sala de jantar 4 cadeiras" é o conjunto;
+  // "ilha" e "paneleiro" são móveis de cozinha; "mesa de centro" é a única mesa que não é de jantar.
+  carraro: [
+    [/\bilha\b/, 6374], // Carrinhos > Ilhas de cozinha
+    [/\b(paneleiros?|tampo)\b/, 6934], // Armários e armazenamento > Armários de cozinha ("tampo para cooktop" é bancada, não peça)
+    [/\b(kit|conjunto) \d+ banquetas?\b/, 6850], // Bancos > Bancos de cozinha e sala de jantar
+    [/\b(kit|conjunto) \d+ cadeiras?\b/, 5886], // Cadeiras > Cadeiras de cozinha e sala de jantar
+    [/\bconjunto\b.*\b(sala de jantar|mesa)\b/, 6347], // Conjuntos de móveis para cozinha e sala de jantar
+    [/\b(guarda roupas?|closets?|roupeiro)\b/, 4063], // antes de mesa: "guarda roupa infantil com escrivaninha"
+    [/\bbanquetas?\b/, 6850],
+    [/\bcadeiras?\b/, 5886],
+    [/\bmesa de centro\b/, 1395],
+    [/\b(escrivaninha|mesa lateral|mesa auxiliar)\b/, 6392], // Mesas
+    [/\bmesas?\b/, 4355], // Mesas > Mesas de cozinha e de sala de jantar
+    [/\bcristaleiras?\b/, 448],
+    [/\b(aparador|buffet|bufe)\b/, 447], // Armários e armazenamento > Buffets
+    [/\bpenteadeira\b/, 6360],
+    [/\bcomodas?\b/, 4195],
+    [/\bpainel ripado\b/, 696], // painel de parede: decoração
+    [/\b(racks?|painel)\b/, 457], // Centros de entretenimento e mídia
+    [/\b(estantes?|livreiro)\b/, 464],
+    [/^prateleiras?\b/, 6372], // só no começo: "armário aéreo de cozinha com 2 prateleiras" é armário
+    [/\b(cozinha|aereo|torre quente|balcao|nicho|gourmet)\b/, 6934],
+    [/\bbanheiro\b/, 2081], // Armários > Armários para banheiro
+    [/\b(armario|sapateira|organizador|multiuso|utilitario)\b/, 5938], // Armários e gabinetes de armazenamento
   ],
 }
 
@@ -292,6 +319,7 @@ const MERCHANT_DEFAULT = {
   spicy: 638, // utensílios de cozinha
   yamamura: 594, // iluminação
   decorcolors: 696, // decoração
+  carraro: 5938, // armários multiuso e sapateiras: Armários e armazenamento > Armários e gabinetes de armazenamento
   // Óptica: o título é só marca + código do modelo ("Ray-Ban RB4373L - Cinza Fosco"). A taxonomia
   // separa óculos de sol (178) e de grau (524, em Saúde e beleza), e o feed não diz qual é qual;
   // o pai comum "Acessórios para roupas" é verdadeiro pros dois e tem 3 níveis.

@@ -29,6 +29,49 @@ const CATEGORY_PT = {
 // /^sofá\b/ nunca casa com "Sofá " (pego no teste ponta a ponta: 355 sofás em "geral").
 const CATEGORY_BY_TITLE_START = [[/^sof[aá](?=\s|$)/i, 'Sofás']]
 
+// Carraro (advertiser 81383, F4785): a categoria do Google erra com frequência
+// (sapateira como "Cupboards & Wardrobes", banqueta como "Chairs", 42 linhas
+// vazias), mas o título é regular — então ele manda. Regras por anunciante, pra não
+// mexer nas outras lojas. Texto normalizado (minúsculo, sem acento); a primeira
+// que bater vence, por isso as mais específicas vêm antes.
+const TITLE_RULES = {
+  81383: [
+    [/\b(ilha|paneleiros?|tampo|gourmet)\b/, 'Armários de cozinha'],
+    [/\b(kit|conjunto) \d+ (cadeiras?|banquetas?)\b/, 'Cadeiras e banquetas'],
+    [/\bconjunto\b.*\b(sala de jantar|mesa)\b/, 'Conjuntos de jantar'],
+    // antes de mesas: "guarda roupa infantil com escrivaninha" é guarda-roupa
+    [/\b(guarda roupas?|closets?|roupeiro)\b/, 'Guarda-roupas e closets'],
+    [/\b(cadeiras?|banquetas?)\b/, 'Cadeiras e banquetas'],
+    [/\b(mesas?|escrivaninha)\b/, 'Mesas'],
+    [/\b(comodas?|penteadeira)\b/, 'Cômodas e penteadeiras'],
+    [/\b(racks?|painel)\b/, 'Racks e painéis'],
+    // "prateleiras" só no começo: "armário aéreo de cozinha com 2 prateleiras" é armário
+    [/^prateleiras?\b|\b(estantes?|livreiro|cristaleiras?|aparador|buffet|bufe)\b/, 'Estantes e aparadores'],
+    [/\b(cozinha|aereo|torre quente|balcao|nicho)\b/, 'Armários de cozinha'],
+    [/\b(armario|sapateira|organizador|multiuso|utilitario|banheiro)\b/, 'Armários e sapateiras'],
+    [/./, 'Outros móveis'],
+  ],
+}
+
+// Carraro: o feed tira as quebras de linha da ficha técnica e cola os itens
+// ("52 cmAltura até o assento", "lugares.Especificações"): 1.579 das 1.585 descrições.
+// Separa quando uma letra, número ou pontuação encosta numa palavra com inicial
+// maiúscula. Só pra esse anunciante: em outro feed, "iPhone"/"WiFi" seriam cortados.
+const GLUED_TEXT_ADVERTISERS = new Set(['81383'])
+
+function unglueText(text) {
+  return String(text ?? '').replace(/([a-zà-ú\d)%.:;])(?=[A-ZÀ-Ú][a-zà-ú])/g, '$1 ')
+}
+
+function normalizeTitle(text) {
+  return String(text ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
 export function parseGooglePrice(raw) {
   const match = String(raw ?? '')
     .trim()
@@ -68,6 +111,12 @@ function productHandle(link) {
 }
 
 function categoryName(row) {
+  const rules = TITLE_RULES[row.advertiser_id]
+  if (rules) {
+    const title = normalizeTitle(row.title)
+    const hit = rules.find(([pattern]) => pattern.test(title))
+    if (hit) return hit[1]
+  }
   const leaf = String(row.google_product_category ?? '')
     .split('>')
     .pop()
@@ -87,7 +136,7 @@ export function googleRowToAwinRow(row, now = new Date()) {
     aw_product_id: row.id,
     merchant_product_id: row.id,
     merchant_image_url: row.image_link,
-    description: row.description,
+    description: GLUED_TEXT_ADVERTISERS.has(String(row.advertiser_id)) ? unglueText(row.description) : row.description,
     merchant_category: categoryName(row),
     search_price: String(price.value),
     currency: price.currency,

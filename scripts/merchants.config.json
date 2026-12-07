@@ -36,7 +36,7 @@
     "24534": { "slug": "motorola", "displayName": "Motorola BR", "vertical": "casa", "active": true },
     "33061": { "slug": "lg", "displayName": "LG BR", "vertical": "casa", "active": true, "forceCurrency": "BRL" },
     "108626": { "slug": "arno", "displayName": "Arno BR", "vertical": "casa", "active": false, "verifyImages": true  },
-    "81383": { "slug": "carraro", "displayName": "Carraro BR", "vertical": "casa", "active": false },
+    "81383": { "slug": "carraro", "displayName": "Carraro BR", "vertical": "casa", "active": true, "alwaysStaticPage": true },
     "36382": { "slug": "tokstok", "displayName": "Tok & Stok BR", "vertical": "casa", "active": false },
     "17777": { "slug": "mobly", "displayName": "Mobly BR", "vertical": "casa", "active": true },
     "17590": { "slug": "fastshop", "displayName": "Fastshop BR", "vertical": "casa", "active": false },

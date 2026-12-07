@@ -9,6 +9,12 @@
       "format": "google",
       "minRows": 500,
       "url": "https://ui.awin.com/productdata-darwin-download/publisher/2104315/{{AWIN_API_KEY}}/1/feed/F4884.ssv.gz"
+    },
+    {
+      "id": "carraro",
+      "format": "google",
+      "minRows": 1000,
+      "url": "https://ui.awin.com/productdata-darwin-download/publisher/2104315/{{AWIN_API_KEY}}/1/feed/F4785.ssv.gz"
     }
   ]
 }
