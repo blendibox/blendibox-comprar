@@ -111,8 +111,10 @@ function hasBlacklistedWord(title) {
 
 // Trechos de título que derrubam o produto SÓ no merchant que os lista em
 // "excludeTitles" (merchants.config.json) — lixo de feed que não é produto real
-// (SKU de teste, taxa de conexão de chip etc.). Casamento por substring, sem
-// acento nem maiúscula.
+// (SKU de teste, taxa de conexão de chip etc.) ou linha que não queremos no site
+// (Oceane: "flutua" é a linha íntima; em outras lojas a palavra é tênis Olympikus,
+// LEGO e boia, por isso não vai pra TITLE_BLACKLIST). Casamento por substring,
+// sem acento nem maiúscula.
 function hasExcludedTitle(merchant, title) {
   const list = merchant.excludeTitles
   if (!Array.isArray(list) || list.length === 0) return false
