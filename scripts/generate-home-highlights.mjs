@@ -99,7 +99,9 @@ function pickPriceDrops(products) {
 const GIFT_MIN_PRICE = 50
 const GIFT_HOME_MAX_ITEMS = 12
 const GIFT_HOME_MAX_PER_MERCHANT = 2
-const GIFT_LANDING_MAX_PER_MERCHANT = 4
+// 4 por loja deixou a /natal/ com só 27 itens em 8/12 (dos 147 que passam no
+// filtro, a maioria colônias e maquiagem do Boticário): 8 enche a página
+const GIFT_LANDING_MAX_PER_MERCHANT = 8
 const NOT_A_GIFT =
   /\b(suporte|adaptador|cabo|refil|pecas?|reparo|parafusos?|filtro|resistencia|borracha|vedacao|mangueira|tampa|dobradica|puxador|grade|termostato|pelicula)\b/
 
