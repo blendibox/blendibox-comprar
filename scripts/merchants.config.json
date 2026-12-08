@@ -55,6 +55,7 @@
     "124920": { "slug": "lojaybera", "displayName": "Loja Ybera BR", "vertical": "beleza", "active": true },
     "17846": { "slug": "diesel", "displayName": "Diesel BR", "vertical": "moda", "active": true },
     "124520": { "slug": "guess", "displayName": "Guess BR", "vertical": "moda", "active": true },
+    "130613": { "slug": "lalibela", "displayName": "Lalibela BR", "vertical": "moda", "active": true, "tidyTitles": true, "groupByLink": true },
     "17631": { "slug": "loccitane", "displayName": "L'Occitane au Brésil BR", "vertical": "beleza", "active": true },
     "17891": { "slug": "loccitaneenprovence", "displayName": "L'Occitane en Provence BR", "vertical": "beleza", "active": true },
     "17612": { "slug": "elens", "displayName": "eLens BR", "vertical": "moda", "active": false, "verifyImages": true  },

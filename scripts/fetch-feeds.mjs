@@ -18,6 +18,7 @@ import { fetchShopeeRows } from './lib/shopee.mjs'
 import { fetchBlendiboxRows } from './lib/blendibox.mjs'
 import { loadPriceDrop } from './lib/price-drop.mjs'
 import { convertGoogleRows } from './lib/google-feed.mjs'
+import { tidyFashionTitle, productPageGroup } from './lib/fashionTitle.mjs'
 import {
   upsizeProductServeImage,
   pickRealImage,
@@ -599,6 +600,12 @@ async function main() {
       continue
     }
     const merchant = resolveMerchant(merchantsConfig, mapped.merchantId, mapped.merchantName)
+    // Feed de moda com uma linha por tamanho (merchants.config.json): título em
+    // caixa alta com cor repetida e tamanho no fim vira "Saia Longa ... Preta", e
+    // os tamanhos se agrupam pela página do produto na loja (a regra pelo nome
+    // não reconhece "34/XPP"). Ver scripts/lib/fashionTitle.mjs.
+    if (merchant.tidyTitles) mapped.productName = tidyFashionTitle(mapped.productName)
+    if (merchant.groupByLink && mapped.merchantDeepLink) mapped.variantGroup = productPageGroup(mapped.merchantDeepLink) || undefined
     if (merchant.titleBlacklistEnabled && hasBlacklistedWord(mapped.productName)) {
       skippedBlacklistedTitle++
       continue
