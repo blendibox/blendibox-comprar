@@ -6496,13 +6496,20 @@ a.registry-landing__brand:focus-visible {
   margin-bottom: 4px;
 }
 
+/* Data e tempo de leitura: cada um vira uma linha no celular estreito */
 .blog-post__date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #888;
+}
+
+.blog-post__date > span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 13px;
-  color: #888;
-  margin-bottom: 6px;
 }
 
 .blog-post__header h1 {

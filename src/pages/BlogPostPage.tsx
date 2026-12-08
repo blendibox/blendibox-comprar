@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { Link } from '../components/Link'
-import { CalendarDays, Gift } from '../components/Icon'
+import { CalendarDays, Clock, Gift } from '../components/Icon'
 import { getBlogPost, getRelatedPosts } from '../data/blog'
 import { getQuiz } from '../data/quizzes'
 import { ShareBar } from '../components/ShareBar'
@@ -9,6 +9,7 @@ import { BlogOffersBlock } from '../components/BlogOffersBlock'
 import { QuizPodeNaoPode } from '../components/QuizPodeNaoPode'
 import { QuizVerdadeiroFalso } from '../components/QuizVerdadeiroFalso'
 import { formatSimpleDateBr } from '../lib/date'
+import { readingMinutes } from '../lib/readingTime'
 import { SITE_URL } from '../config/site'
 import { usePinterestEvent } from '../hooks/usePinterestEvent'
 import type { BlogContentBlock } from '../types/blog'
@@ -251,10 +252,15 @@ export function BlogPostPage() {
         <span aria-hidden="true">›</span> <span aria-current="page">{post.title}</span>
       </nav>
       <header className="blog-post__header">
-        <span className="blog-post__date">
-          <CalendarDays size={13} aria-hidden="true" /> {formatSimpleDateBr(post.publishedAt)}
-          {post.updatedAt && post.updatedAt !== post.publishedAt ? ` · Atualizado em ${formatSimpleDateBr(post.updatedAt)}` : ''}
-        </span>
+        <p className="blog-post__date">
+          <span>
+            <CalendarDays size={13} aria-hidden="true" /> {formatSimpleDateBr(post.publishedAt)}
+            {post.updatedAt && post.updatedAt !== post.publishedAt ? ` · Atualizado em ${formatSimpleDateBr(post.updatedAt)}` : ''}
+          </span>
+          <span>
+            <Clock size={13} aria-hidden="true" /> {readingMinutes(post)} min de leitura
+          </span>
+        </p>
         <h1>{post.title}</h1>
       </header>
 

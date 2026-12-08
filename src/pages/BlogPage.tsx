@@ -2,6 +2,7 @@ import { Link } from '../components/Link'
 import { CalendarDays, Gift } from '../components/Icon'
 import { blogPosts } from '../data/blog'
 import { formatSimpleDateBr } from '../lib/date'
+import { readingMinutes } from '../lib/readingTime'
 
 export function BlogPage() {
   return (
@@ -18,7 +19,7 @@ export function BlogPage() {
           <Link key={post.slug} to={`/blog/${post.slug}`} className="blog-card">
             <div className="blog-card__body">
               <span className="blog-card__date">
-                <CalendarDays size={13} aria-hidden="true" /> {formatSimpleDateBr(post.publishedAt)}
+                <CalendarDays size={13} aria-hidden="true" /> {formatSimpleDateBr(post.publishedAt)} · {readingMinutes(post)} min de leitura
               </span>
               <h2>{post.title}</h2>
               <p>{post.excerpt}</p>
