@@ -57,7 +57,7 @@ export function SeasonalLandingPage({ id }: { id: SeasonalLandingId }) {
 
   useEffect(() => {
     fetchTopPriceDrops()
-      .then((file) => setData(selectDrops(file, page.verticals, LANDING_MAX_ITEMS)))
+      .then((file) => setData(selectDrops(file, page.verticals, LANDING_MAX_ITEMS, page.gifts)))
       .catch(() => {})
   }, [page])
 
@@ -154,6 +154,12 @@ export function SeasonalLandingPage({ id }: { id: SeasonalLandingId }) {
             Quedas acima de 80% são desconsideradas porque podem indicar erro ou inconsistência de preço na loja, e não
             uma redução real.
           </p>
+          {page.gifts && (
+            <p>
+              Como a lista é de presentes, ficam de fora peças de eletrodomésticos e outras peças de reposição, cabos,
+              adaptadores e itens abaixo de R$ 50, e cada produto aparece em uma cor só.
+            </p>
+          )}
           <p className="seasonal-landing__verify-sum">
             Aqui você vê quanto o preço caiu em relação ao histórico que monitoramos pra você.
           </p>

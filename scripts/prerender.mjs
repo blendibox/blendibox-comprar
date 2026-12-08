@@ -880,7 +880,7 @@ async function main() {
     for (const landing of SEASONAL_LANDINGS) {
       const routePath = landing.path.replace(/\/$/, '')
       const { breadcrumb: name, seoTitle: title, seoDescription: description } = getSeasonalLanding(landing.id)
-      const slice = selectDrops(topPriceDrops, landing.verticals, LANDING_MAX_ITEMS)
+      const slice = selectDrops(topPriceDrops, landing.verticals, LANDING_MAX_ITEMS, landing.gifts)
       const canonical = `${SITE_URL}${routePath}/`
       const jsonLd = [
         {

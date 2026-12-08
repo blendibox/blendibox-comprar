@@ -13,6 +13,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadPriceDrop } from './lib/price-drop.mjs'
+import { classifyGoogleProductCategory } from './lib/google-product-category.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // PRICE_HISTORY_ROOT redireciona os caminhos (só pra testar com dados de mentira)
@@ -87,7 +88,58 @@ function pickPriceDrops(products) {
     .slice(0, MAX_PRICE_DROPS)
 }
 
-function rankTopDrops(products, maxItems) {
+// Épocas de presente (Natal; ver "gifts" em SEASONAL_LANDINGS): a vitrine da
+// campanha mostra só o que tem cara de presente. Fica de fora: peça de
+// eletrodoméstico, peça de reposição em geral (mesma detecção do feed do
+// Google), cabo/adaptador e consumível barato. Componente de computador
+// (processador, memória, placa de vídeo) FICA: o usuário pediu, é presente pra
+// quem monta PC. Abaixo de R$ 50 quase nada é presente (desodorante, barra de
+// proteína, mouse pad). Cores/tamanhos do mesmo produto contam como um só,
+// senão três cores da mesma base ocupam a vitrine.
+const GIFT_MIN_PRICE = 50
+const GIFT_HOME_MAX_ITEMS = 12
+const GIFT_HOME_MAX_PER_MERCHANT = 2
+const GIFT_LANDING_MAX_PER_MERCHANT = 4
+const NOT_A_GIFT =
+  /\b(suporte|adaptador|cabo|refil|pecas?|reparo|parafusos?|filtro|resistencia|borracha|vedacao|mangueira|tampa|dobradica|puxador|grade|termostato|pelicula)\b/
+
+// Lojas de fabricante de eletrodoméstico vendem o aparelho E a peça avulsa
+// ("Suporte Tampão Mesa - W11769863", "Painel Inferior Ar Condicionado LG...",
+// "Kit De Transformação Exaustor... Para Coifa"). Nelas só entra o que começa
+// pelo nome de um aparelho inteiro.
+const APPLIANCE_STORES = new Set(['brastemp', 'consul', 'compracerta', 'electrolux', 'lg', 'panasonic', 'sharkninja', 'arno', 'dufrio', 'centralar'])
+const WHOLE_APPLIANCE =
+  /^(maquina de lavar|lavadora|lava e seca|lava loucas|secadora|geladeira|refrigerador|freezer|frigobar|fogao|cooktop|forno|micro ondas|microondas|coifa|depurador|adega|cervejeira|purificador|bebedouro|ar condicionado|climatizador|ventilador|aspirador|robo aspirador|air fryer|fritadeira|panela|liquidificador|batedeira|cafeteira|processador de alimentos|mixer|chaleira|sanduicheira|grill|torradeira|ferro|secador|chapinha|escova secadora|barbeador|aparador|monitor|smart tv|tv|televisao|soundbar|caixa de som|fone|headset|projetor|notebook|smartphone|celular|tablet|home theater|micro system)\b/
+
+const normalizeName = (text) =>
+  String(text ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+
+function isGiftable(product) {
+  if (!(product.searchPrice >= GIFT_MIN_PRICE)) return false
+  const name = normalizeName(product.productName)
+  if (NOT_A_GIFT.test(name)) return false
+  if (APPLIANCE_STORES.has(product.merchantSlug) && !WHOLE_APPLIANCE.test(name.replace(/[^a-z0-9]+/g, ' ').trim())) return false
+  return classifyGoogleProductCategory(product).source !== 'peca'
+}
+
+// "Base Pó 2 em 1 Cor 01F ..." e "... Cor 02Q ..." viram a mesma família; o
+// código depois do " - " e a voltagem também não contam ("Frigobar ... -
+// Bra08mgbs1 110V" e "... - Bra08mgbs2 220V" são o mesmo frigobar)
+function productFamily(product) {
+  const name = normalizeName(product.productName)
+    .split(' - ')[0]
+    .replace(/\b(110|127|220)\s?v\b|\bbivolt\b/g, ' ')
+    .replace(/\b(cor|tamanho|tam|numero|n)\b\s*[\w/.-]+/g, ' ')
+    .replace(/\b\d{2}(\/\d{2})?\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+  return `${product.merchantSlug}:${name}`
+}
+
+function rankTopDrops(products, maxItems, { maxPerMerchant = TOP_DROPS_MAX_PER_MERCHANT, oneColorPerProduct = false } = {}) {
   const qualifying = products
     .filter(
       (p) =>
@@ -106,12 +158,18 @@ function rankTopDrops(products, maxItems) {
     )
 
   const perMerchant = new Map()
+  const families = new Set()
   const items = []
   for (const p of qualifying) {
     // sem foto no momento: conta no total, mas não vira cartão de destaque
     if (p.photoUnavailable) continue
     const count = perMerchant.get(p.merchantSlug) ?? 0
-    if (count >= TOP_DROPS_MAX_PER_MERCHANT) continue
+    if (count >= maxPerMerchant) continue
+    if (oneColorPerProduct) {
+      const family = productFamily(p)
+      if (families.has(family)) continue
+      families.add(family)
+    }
     perMerchant.set(p.merchantSlug, count + 1)
     items.push(p)
     if (items.length >= maxItems) break
@@ -134,6 +192,11 @@ function pickTopPriceDrops(products, minHistoryDays) {
     minHistoryDays,
     all: rankTopDrops(products, TOP_DROPS_MAX_ALL),
     byVertical,
+    // páginas de época de presente (Natal): o catálogo todo, só com presentes
+    gifts: rankTopDrops(products.filter(isGiftable), TOP_DROPS_MAX_ALL, {
+      maxPerMerchant: GIFT_LANDING_MAX_PER_MERCHANT,
+      oneColorPerProduct: true,
+    }),
   }
 }
 
@@ -178,6 +241,14 @@ async function main() {
     // carrossel) — usado na linha de "prova de valor" do hero da home. Mesma
     // definição do carrossel acima (não exige "verificada" — ver pickPriceDrops).
     priceDropsCount: index.filter((p) => p.priceDropPercent != null).length,
+    // Carrossel da home quando a época é de presente (Natal): ganha o título da
+    // campanha ("Presentes que baixaram de preço de verdade"), então usa quedas
+    // VERIFICADAS e só presentes, não a lista crua do "Caiu de preço" (que trazia
+    // peça de reposição de R$ 6,90 com 87% de queda). Ver ListingPage.
+    giftDrops: rankTopDrops(withPhoto.filter(isGiftable), GIFT_HOME_MAX_ITEMS, {
+      maxPerMerchant: GIFT_HOME_MAX_PER_MERCHANT,
+      oneColorPerProduct: true,
+    }).items,
   }
 
   await writeFile(path.join(DATA_DIR, 'home-highlights.json'), JSON.stringify(highlights))
@@ -186,7 +257,7 @@ async function main() {
     Buffer.byteLength(JSON.stringify(highlights)) / 1024
   ).toFixed(1)
   console.log(
-    `home-highlights.json: ${highlights.featured.length} destaques, ${highlights.priceDrops.length} quedas de preço no carrossel (${highlights.priceDropsCount} no total), ${highlights.recentSales.length} vendas recentes (${sizeKb} KB).`
+    `home-highlights.json: ${highlights.featured.length} destaques, ${highlights.priceDrops.length} quedas de preço no carrossel (${highlights.priceDropsCount} no total), ${highlights.recentSales.length} vendas recentes, ${highlights.giftDrops.length} presentes pra época de presente (${sizeKb} KB).`
   )
 
   const topPriceDrops = pickTopPriceDrops(index, minHistoryDays)
@@ -195,7 +266,7 @@ async function main() {
     .map(([v, g]) => `${v}:${g.total}`)
     .join(' ')
   console.log(
-    `top-price-drops.json: ${topPriceDrops.all.items.length} de ${topPriceDrops.all.total} quedas ≥${TOP_DROPS_MIN_PERCENT}% (páginas de campanha). Por departamento: ${perVertical || '(nenhum)'}`
+    `top-price-drops.json: ${topPriceDrops.all.items.length} de ${topPriceDrops.all.total} quedas ≥${TOP_DROPS_MIN_PERCENT}% (páginas de campanha). Por departamento: ${perVertical || '(nenhum)'}. Presentes (Natal): ${topPriceDrops.gifts.items.length} de ${topPriceDrops.gifts.total}.`
   )
 }
 

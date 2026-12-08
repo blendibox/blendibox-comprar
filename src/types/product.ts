@@ -257,6 +257,9 @@ export interface HomeHighlights {
   // Total de produtos com queda de preço confirmada nesta atualização — pode
   // faltar em home-highlights.json gerado antes deste campo existir.
   priceDropsCount?: number
+  // Época de presente (Natal): quedas verificadas só de presentes, pro carrossel
+  // da home quando ele ganha o título da campanha
+  giftDrops?: ProductIndexEntry[]
 }
 
 // Páginas e seções de campanha (/black-friday/, /dia-das-maes/, a home em
@@ -279,6 +282,9 @@ export interface SeasonalDropsFile {
   minHistoryDays?: number
   all: SeasonalDropsGroup
   byVertical: Record<string, SeasonalDropsGroup>
+  // Catálogo todo, só presentes (sem peça de reposição, acessório técnico ou
+  // item abaixo de R$ 50; uma cor por produto). Falta em arquivo antigo.
+  gifts?: SeasonalDropsGroup
 }
 // A fatia de uma página: também é o dado inicial injetado no HTML estático.
 export interface SeasonalDropsSlice {

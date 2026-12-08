@@ -39,7 +39,7 @@ export function SeasonalHomeSection() {
     let cancelled = false
     fetchTopPriceDrops()
       .then((file) => {
-        if (!cancelled) setSlice(selectDrops(file, verticals, HOME_SECTION_MAX_ITEMS))
+        if (!cancelled) setSlice(selectDrops(file, verticals, HOME_SECTION_MAX_ITEMS, landing?.gifts))
       })
       .catch(() => {})
     return () => {

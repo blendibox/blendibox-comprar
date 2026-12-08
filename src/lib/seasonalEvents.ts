@@ -128,6 +128,10 @@ interface SeasonalLandingDef<Id extends string> {
   seoDescription: string
   // Departamentos (vertical) que a página lista — null = catálogo todo
   verticals: readonly string[] | null
+  // Época de presente: lista só o que tem cara de presente (top-price-drops.json
+  // "gifts", montado em scripts/generate-home-highlights.mjs), e o carrossel da
+  // home usa a mesma regra quando ganha o título da campanha
+  gifts?: boolean
   // Contagem regressiva ("Faltam N dias para ..."), calculada no navegador
   countdown: { date: (year: number) => { month: number; day: number }; noun: string; showDate: boolean } | null
   // Chamada pra lista de presentes (o site tem isso, e casamento é o encaixe
@@ -190,6 +194,7 @@ export const SEASONAL_LANDINGS = [
     seoDescription:
       'Presentes que baixaram de preço de verdade: quedas confirmadas pelo nosso histórico de preços, de várias lojas, atualizadas todo dia. Compare antes de comprar.',
     verticals: null,
+    gifts: true,
     countdown: { date: () => ({ month: 12, day: 25 }), noun: 'o Natal', showDate: false },
   }),
   defineLanding({
@@ -629,13 +634,16 @@ const byDropDesc = (a: ProductIndexEntry, b: ProductIndexEntry) =>
 export function selectDrops(
   file: SeasonalDropsFile,
   verticals: readonly string[] | null,
-  max: number
+  max: number,
+  gifts = false
 ): SeasonalDropsSlice {
   const meta = {
     generatedAt: file.generatedAt,
     minDropPercent: file.minDropPercent,
     minHistoryDays: file.minHistoryDays,
   }
+  // arquivo antigo sem "gifts": cai na lista normal
+  if (gifts && file.gifts) return { ...meta, total: file.gifts.total, items: file.gifts.items.slice(0, max) }
   if (!verticals) return { ...meta, total: file.all.total, items: file.all.items.slice(0, max) }
   const groups = verticals.map((v) => file.byVertical[v]).filter((g) => g != null)
   return {

@@ -9,7 +9,7 @@ import { parseSortOption, sortProducts, SORT_LABELS, type SortOption } from '../
 import { matchesSearch } from '../lib/search'
 import { useListingScroll, useUrlParam } from '../hooks/useListingState'
 import { timeAgo } from '../lib/timeAgo'
-import { getSeasonalEvent, seasonalVerticals } from '../lib/seasonalEvents'
+import { HOME_SECTION_MIN_ITEMS, getSeasonalEvent, getSeasonalLanding, seasonalVerticals } from '../lib/seasonalEvents'
 import { useSeasonalTheme } from '../lib/useSeasonalTheme'
 import { SeasonalHomeSection } from '../components/SeasonalHomeSection'
 import { SeasonalIcon } from '../components/SeasonalIcon'
@@ -123,7 +123,12 @@ export function ListingPage() {
 
   const highlightsReady = highlights !== null
   const featured = highlights?.featured ?? []
-  const priceDrops = highlights?.priceDrops ?? []
+  // Época de presente (Natal): o carrossel ganha o título da campanha e mostra
+  // só presentes com queda verificada (giftDrops); sem itens suficientes, fica
+  // a lista normal
+  const giftSeason = dropsRetitle?.landing ? getSeasonalLanding(dropsRetitle.landing).gifts === true : false
+  const giftDrops = highlights?.giftDrops ?? []
+  const priceDrops = giftSeason && giftDrops.length >= HOME_SECTION_MIN_ITEMS ? giftDrops : (highlights?.priceDrops ?? [])
   const recentSales = highlights?.recentSales ?? []
   const priceDropsCount = highlights?.priceDropsCount ?? 0
   const showFeatured = highlightsReady && !hasActiveFilter && featured.length > 0
