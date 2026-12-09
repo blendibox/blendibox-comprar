@@ -10,7 +10,11 @@ on:
     # da Amazon Associates. Como o deploy sempre republica o dist/ inteiro,
     # Awin e Grupo Boticário passam a ser rebuscados junto, todo dia também
     # (efeito colateral aceito — sem custo conhecido até agora).
-    - cron: '0 6 * * *'
+    # 09:17 UTC = 06:17 em Brasília. Minuto "quebrado" de propósito: o GitHub
+    # atrasa (e às vezes descarta) agendamentos na virada da hora, e às 06:00
+    # UTC a diária vinha começando entre 12h e 19h30 UTC (dez/2026). Madrugada
+    # nos EUA = menos carga; vídeo e Telegram saem antes do expediente.
+    - cron: '17 9 * * *'
   workflow_dispatch:
     inputs:
       skip_fetch:
@@ -229,6 +233,11 @@ jobs:
       - name: Deploy no GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          # 30 min em vez dos 10 padrão: em 03/12, 07/12 e 09/12/2026 o envio
+          # ficou parado em "deployment_queued"/"syncing_files" e foi cancelado
+          # aos 10 min, com o build pronto. Dá tempo da fila do Pages andar.
+          timeout: 1800000
 
   # Job separado, só depois que o site já está no ar de verdade — o
   # protocolo IndexNow (Bing/Yandex/Seznam/Naver; o Google não participa)
