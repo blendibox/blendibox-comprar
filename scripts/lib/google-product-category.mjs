@@ -239,6 +239,24 @@ function isSparePart(rawTitle, text) {
 // Motorola, mas de sofá na Mobly). Rodam antes das regras gerais. Aviso 126 do Pinterest:
 // categoria com só 1–2 níveis; a Motorola caía no padrão da loja ("Eletrônicos", 1 nível).
 const MERCHANT_RULES = {
+  // Móveis de área externa (Eco Flame): sem categoria no feed. A ordem importa: capa e
+  // lareira antes de "mesa" ("Lareira de Mesa"); kit/lounge/"2 Puffs + ..." é conjunto.
+  ecoflame: [
+    [/\bcapa\b/, 6964], // Acessórios para móveis de jardim > Capas para móveis de jardim
+    [/\b(lareiras?|tacho|queimador)\b/, 4299], // Móveis para exteriores (a taxonomia não tem lareira externa)
+    [/\b(kit|lounge)\b|\+|^\d+ (puffs?|clouds?|softs?|espreguicadeiras?)\b/, 6367], // Conjuntos de móveis para exteriores
+    [/\bombrelone\b/, 719], // Guarda-chuvas e guarda-sóis
+    [/\b(espreguicadeiras?|chaise|poltronas?|cadeiras?)\b/, 6828], // Cadeiras para exteriores
+    [/\bpuffs?\b/, 6822], // Pufes para exteriores
+    [/\b(sofa|futon|futton)\b/, 4513], // Sofás para exteriores
+    [/\bmesa\b/, 2684], // Mesas para exteriores
+  ],
+  // Móveis infantis Montessori (Little Duck): o feed não manda categoria. Cama é "Berços e
+  // camas infantis"; moto/andador de equilíbrio é brinquedo; o resto cai no padrão da loja.
+  littleduck: [
+    [/\bcama\b/, 6394], // Móveis > Móveis para bebês > Berços e camas infantis
+    [/\b(mini moto|lambreta|andador)\b/, 1253], // Brinquedos
+  ],
   motorola: [
     [/\bkit smartphone\b/, 267], // celular com capa de brinde: é o celular
     [/\bbaba eletronica\b/, 541], // Infantil > Segurança de bebês > Monitores de bebês
@@ -300,6 +318,9 @@ const SLUG_CATEGORY = {
 
 // Padrão da loja inteira, quando o catálogo dela é de um tipo só.
 const MERCHANT_DEFAULT = {
+  littleduck: 554, // Móveis > Móveis para bebês
+  ecoflame: 4299, // Móveis > Móveis para exteriores
+  sofanacaixa: 460, // Móveis > Sofás (lounge e conjuntos sem a palavra "sofá" no título)
   technos: 201, // relógios (inclui os "Kit Technos" e o contador de tempo)
   lego: 1254, // brinquedos de montar
   blendibox: 3032, // bolsas (necessaires, chaveiros e transversais pegam as regras acima)
