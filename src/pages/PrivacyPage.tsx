@@ -89,6 +89,14 @@ export function PrivacyPage() {
       </section>
 
       <section>
+        <h2>App para Smart TV</h2>
+        <p>
+          O app Compare Ofertas para TV tem uma política própria, com versão em inglês:{' '}
+          <a href="/privacidade-tv">Privacidade no app de TV</a>.
+        </p>
+      </section>
+
+      <section>
         <h2>Contato</h2>
         <p>
           Para dúvidas sobre seus dados ou para solicitar a exclusão do seu cadastro, entre em

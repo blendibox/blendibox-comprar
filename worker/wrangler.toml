@@ -17,7 +17,9 @@ compatibility_date = "2026-01-01"
 # pro price-drops.json mais recente já estar publicado no GitHub Pages. O
 # handler `scheduled` do Worker distingue as duas rotinas por `event.cron`.
 [triggers]
-crons = ["0 8 * * 1", "0 9 * * *"]
+# Terceiro (09:30 UTC, todo dia): preços dos favoritos do app de TV
+# (tv-worker.js), separado pra não dividir o limite de sub-requisições.
+crons = ["0 8 * * 1", "0 9 * * *", "30 9 * * *"]
 
 [vars]
 ALLOWED_ORIGIN = "https://comprar.blendibox.com.br"

@@ -22,6 +22,7 @@
 //   POST /          — cadastro na newsletter geral (Resend Audience)
 //   POST /watch     — "avise-me quando baixar de preço" (grava em PRICE_WATCH,
 //                      opcionalmente também cadastra na newsletter geral)
+//   POST /tv/sync, GET /tv/preview — app de TV (ver tv-worker.js)
 //   POST /pin-event — repassa eventos do site à API de Conversões da Pinterest
 //                      (ver handlePinterestEvent; precisa do secret
 //                      PINTEREST_ACCESS_TOKEN e da var PINTEREST_AD_ACCOUNT_ID)
@@ -37,9 +38,14 @@
 //     assim que o e-mail é enviado, não fica reavisando todo dia enquanto o
 //     preço continuar baixo.
 
+import { handleTv, refreshTvPrices } from './tv-worker.js'
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_WATCH_ITEMS = 20
 const DAILY_CRON = '0 9 * * *'
+// App de TV: preços dos favoritos das TVs (ver tv-worker.js). Num horário
+// separado pra não dividir o limite de sub-requisições com o aviso por e-mail.
+const TV_CRON = '30 9 * * *'
 
 function corsHeaders(env, request) {
   const allowed = env.ALLOWED_ORIGIN || '*'
@@ -358,6 +364,11 @@ export default {
       return handleAwinTransaction(request, env, ctx)
     }
 
+    // App de TV (favoritos + vitrine do Smart Hub) — CORS próprio, aberto.
+    if (url.pathname.startsWith('/tv/')) {
+      return handleTv(request, env, url)
+    }
+
     // API da lista de presentes (Fase 1).
     if (url.pathname === '/registry' || url.pathname.startsWith('/registry/')) {
       return handleRegistry(request, env, url, headers)
@@ -375,6 +386,8 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === DAILY_CRON) {
       ctx.waitUntil(checkPriceDropsAndNotify(env))
+    } else if (event.cron === TV_CRON) {
+      ctx.waitUntil(refreshTvPrices(env))
     } else {
       ctx.waitUntil(sendWeeklyDigest(env))
     }

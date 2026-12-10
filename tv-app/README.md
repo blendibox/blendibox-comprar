@@ -27,4 +27,27 @@ npm run build
 
 ## Controle remoto
 - Setas: navegar · OK: abrir · Voltar: tela anterior (na tela inicial, sai)
-- Vermelho: início · Verde: buscar · Canal +/−: rolar mais rápido
+- Vermelho: início · Verde: buscar · Amarelo: favoritos · Canal +/−: rolar mais rápido
+
+## Favoritos automáticos
+Todo produto aberto entra nos favoritos (guardados na própria TV). Enquanto o
+app está aberto, ele confere os preços ao abrir e a cada 30 minutos e avisa
+quando algum mudou. Na tela de Favoritos dá para remover cada um.
+
+## Variações
+Cores e tamanhos do mesmo produto aparecem como um item só, com o número de
+opções. A regra fica em `src/variants.js` e no `scripts/generate-tv-catalog.mjs`
+do site — mantenha as duas iguais.
+
+## Vitrine do Smart Hub
+Com o app fixado na barra da TV, ao passar sobre o ícone aparece uma vitrine
+com os favoritos que mudaram de preço, os vistos e as quedas do dia. O app
+monta o conteúdo (`src/preview.js`) e o serviço `tizen/service/service.js`
+entrega para a TV. A Samsung só aceita uma atualização a cada 10 minutos, e a
+vitrine é atualizada quando o app é aberto e, com ele fechado, quando a
+própria TV roda o serviço: aí ele pede a vitrine ao Worker do Compare Ofertas.
+
+## Worker (favoritos com o app fechado)
+O app manda os favoritos para `worker/tv-worker.js` (`POST /tv/sync`) com um
+código anônimo da TV, sem e-mail. Todo dia às 09:30 UTC o Worker confere os
+preços e o serviço da vitrine busca o resultado em `GET /tv/preview`.

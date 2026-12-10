@@ -6,8 +6,21 @@ import {
 import { KEY, setRoot, focus, focusFirst, focused, move, activate } from './nav'
 import { money, esc, msIso } from './format'
 import { chartSvg, usefulPeriods, lowest90 } from './chart'
+import * as fav from './favorites'
+import { dedupeCards } from './variants'
+import { updatePreview, readDeepLink } from './preview'
+import { syncSoon, consent, setConsent } from './sync'
+
+// false no certificado comum: sem serviço em segundo plano, então sem vitrine
+// do Smart Hub nem envio ao servidor (ver build.mjs)
+const PARTNER = __PARTNER__
+function preview(drops) {
+  if (PARTNER) updatePreview(drops)
+}
+import { recommend, recordSearch, clearSearches } from './recommend'
 
 const app = document.getElementById('app')
+let homeDrops = []
 const stack = []
 let manifest = null
 
@@ -24,7 +37,7 @@ function header(title) {
   el.innerHTML =
     '<div class="brand">Compare <b>Ofertas</b><i>✱</i></div>' +
     (title ? '<div class="crumb">' + esc(title) + '</div>' : '') +
-    '<div class="keys"><span class="k red"></span>Início <span class="k green"></span>Buscar <span class="k back">↩</span>Voltar</div>'
+    '<div class="keys"><span class="k red"></span>Início <span class="k green"></span>Buscar <span class="k yellow"></span>Favoritos <span class="k back">↩</span>Voltar</div>'
   return el
 }
 
@@ -67,6 +80,7 @@ function back() {
   const prev = stack[stack.length - 1]
   prev.el.style.display = ''
   setRoot(prev.el)
+  if (prev.onShow) prev.onShow()
   if (prev.focusEl && prev.el.contains(prev.focusEl)) focus(prev.focusEl)
   else focusFirst()
 }
@@ -90,12 +104,14 @@ function priceHtml(c) {
   return s
 }
 
-function cardEl(c) {
+function cardEl(c, f) {
   const el = h('div', 'card f')
+  let badge = c.drop ? '<span class="badge">↓ ' + c.drop + '%</span>' : ''
+  if (f) badge = changeBadge(f)
   el.innerHTML =
     '<div class="thumb"><img alt=""></div>' +
-    (c.drop ? '<span class="badge">↓ ' + c.drop + '%</span>' : '') +
-    '<div class="info"><div class="store">' + esc(c.store) + '</div>' +
+    badge +
+    '<div class="info"><div class="store">' + esc(c.store) + (c.variants > 1 ? ' · <b class="opts">' + c.variants + ' opções</b>' : '') + '</div>' +
     '<div class="name">' + esc(c.name) + '</div>' + priceHtml(c) + '</div>'
   const img = el.querySelector('img')
   img.onerror = function () {
@@ -134,18 +150,72 @@ function homeScreen() {
   hero.innerHTML = '<h1>Compare preços<br><em>antes de comprar.</em></h1>'
   const searchBtn = h('div', 'searchbar f', '<span class="ico">⌕</span> O que você está procurando?')
   searchBtn._act = openSearch
+  const favBtn = h('div', 'favbtn f')
+  favBtn._act = openFavorites
   hero.appendChild(searchBtn)
+  hero.appendChild(favBtn)
+  const alertBox = h('div', 'fav-alert f')
+  alertBox._act = openFavorites
+  hero.appendChild(alertBox)
   const siteQr = qrPanel(
     siteUrl('/'),
     'Compare Ofertas no celular',
     'Aponte a câmera e leve as ofertas com você: busca, favoritos e aviso de queda de preço.',
     'Aponte a câmera do celular para abrir o <b>Compare Ofertas</b>',
-    'qr-home'
+    'qr-home',
+    CO_LOGO
   )
   hero.appendChild(siteQr)
   s.body.appendChild(hero)
+  const seenRow = h('div')
+  s.body.appendChild(seenRow)
+  const recRow = h('div')
+  s.body.appendChild(recRow)
+  let recTurn = 0
+  const refreshRecs = function () {
+    const turn = ++recTurn
+    recommend(manifest, homeDrops, 16).then(function (cards) {
+      if (turn !== recTurn) return // já veio uma atualização mais nova
+      const hadFocus = recRow.contains(focused())
+      recRow.innerHTML = ''
+      if (!cards.length) return
+      recRow.appendChild(rowEl('Recomendados pra você', cards.map(function (c) {
+        return cardEl(c)
+      }), 'com base no que você viu e buscou aqui'))
+      if (hadFocus) focusFirst()
+    })
+  }
   const rows = h('div')
   s.body.appendChild(rows)
+
+  // favoritos: botão com contagem, aviso de mudança e fileira "Vistos por você"
+  s.onShow = function () {
+    const list = fav.all()
+    const changed = fav.pending()
+    favBtn.innerHTML = '<span class="heart">♥</span> Favoritos' + (list.length ? ' <i>' + list.length + '</i>' : '')
+    if (changed.length) {
+      alertBox.style.display = ''
+      alertBox.innerHTML =
+        '<b>' + (changed.length === 1 ? '1 produto que você viu mudou de preço' : changed.length + ' produtos que você viu mudaram de preço') + '</b>' +
+        '<span>' + esc(changed[0].name) + ': ' + money(changed[0].ackPrice) + ' → ' + money(changed[0].price) + (changed.length > 1 ? ' e mais' : '') + '</span>'
+    } else {
+      alertBox.style.display = 'none'
+    }
+    seenRow.innerHTML = ''
+    if (list.length) {
+      seenRow.appendChild(
+        rowEl('Vistos por você', list.slice(0, 20).map(function (f) {
+          return cardEl(favCard(f), f)
+        }), 'a TV avisa quando o preço mudar')
+      )
+    }
+  }
+  const baseOnShow = s.onShow
+  s.onShow = function () {
+    baseOnShow()
+    refreshRecs()
+  }
+  s.onShow()
   const loading = message('Carregando ofertas…')
   rows.appendChild(loading)
 
@@ -164,12 +234,17 @@ function homeScreen() {
     const td = r[1]
     manifest = r[2]
     rows.removeChild(loading)
+    setTimeout(refreshRecs, 0) // agora com o catálogo e as quedas
     const cards = function (list) {
-      return (list || []).slice(0, 24).map(function (p) {
-        return cardEl(fromIndexEntry(p))
-      })
+      return dedupeCards((list || []).map(fromIndexEntry))
+        .slice(0, 24)
+        .map(function (c) {
+          return cardEl(c)
+        })
     }
     const dropItems = td && td.all && td.all.items && td.all.items.length ? td.all.items : hl && hl.priceDrops
+    homeDrops = dedupeCards((dropItems || []).map(fromIndexEntry))
+    preview(homeDrops)
     if (dropItems && dropItems.length) rows.appendChild(rowEl('Caiu de preço', cards(dropItems), 'quedas confirmadas'))
     if (hl && hl.giftDrops && hl.giftDrops.length) rows.appendChild(rowEl('Presentes em queda', cards(hl.giftDrops)))
     if (hl && hl.featured && hl.featured.length) rows.appendChild(rowEl('Destaques', cards(hl.featured)))
@@ -310,6 +385,7 @@ function openSearch() {
   function run(term) {
     term = String(term || '').trim()
     if (!term) return
+    recordSearch(term)
     input.blur()
     results.innerHTML = ''
     results.appendChild(message(manifest ? 'Buscando…' : 'Carregando catálogo…'))
@@ -372,6 +448,7 @@ function openProduct(c) {
         html += '<div class="p-drop"><span class="badge big">↓ ' + p.priceDropPercent + '%</span> Preço habitual <s>' + money(p.previousPrice) + '</s></div>'
       const low = lowest90(hist, p.searchPrice, today)
       if (low) html += '<p class="p-low">Menor preço nos últimos 90 dias: <b>' + money(low.price) + '</b>' + (low.date === today ? ' (preço atual)' : '') + '</p>'
+      if (c.variants > 1) html += '<p class="p-opts">Disponível em <b>' + c.variants + ' opções</b> de cor ou tamanho. Esta é a mais barata; as outras você escolhe na loja.</p>'
       extra.innerHTML = html
 
       // QR codes: comprar na loja (link de afiliado) e ver no Compare Ofertas
@@ -382,18 +459,27 @@ function openProduct(c) {
         p.awDeepLink || siteUrl(productPath),
         'Comprar pelo celular',
         'Finalize a compra na ' + store + '.',
-        'Aponte a câmera do celular para comprar na <b>' + esc(store) + '</b>'
+        'Aponte a câmera do celular para comprar na <b>' + esc(store) + '</b>',
+        null,
+        storeLogo(p, store)
       )
       const view = qrPanel(
         siteUrl(productPath),
         'Ver no Compare Ofertas',
         'Histórico, aviso de queda e favoritos no celular.',
         'Aponte a câmera para abrir este produto no <b>Compare Ofertas</b> do celular',
-        'qr-site'
+        'qr-site',
+        CO_LOGO
       )
       qrs.appendChild(buy)
       qrs.appendChild(view)
       body.querySelector('.p-info').appendChild(qrs)
+
+      // abriu → entra nos favoritos automaticamente
+      const favP = Object.assign({}, p, { merchantSlug: c.merchantSlug, slug: c.slug })
+      fav.remember(favP)
+      const favInfo = h('div', 'fav-toggle', '<span class="heart">♥</span> Salvo automaticamente nos seus favoritos · a TV avisa quando o preço mudar')
+      body.querySelector('.p-info').appendChild(favInfo)
 
       // gráfico
       const periods = usefulPeriods(hist, today)
@@ -467,28 +553,60 @@ function siteUrl(path) {
   return SITE + path + '?utm_source=tv&utm_medium=qr'
 }
 
-function makeQr(url) {
-  // correção 'L': código menos denso, mais fácil de ler da TV a alguns metros
-  const qr = qrcode(0, 'L')
+function makeQr(url, withLogo) {
+  // Com logo no centro, correção 'H' (aguenta ~30% do código coberto); sem
+  // logo, 'L' deixa o código menos denso e mais fácil de ler de longe.
+  const qr = qrcode(0, withLogo ? 'H' : 'L')
   qr.addData(url)
   qr.make()
   return qr
 }
 
 // painel com QR (focável; OK amplia). bigText é HTML já escapado.
-function qrPanel(url, title, text, bigText, cls) {
-  const qr = makeQr(url)
+// logo: { src, letter } — imagem no centro do QR; se a imagem não carregar,
+// fica a inicial (letter) num círculo
+function logoHtml(logo) {
+  if (!logo) return ''
+  return (
+    '<span class="qr-logo">' +
+    (logo.src ? '<img alt="" src="' + esc(logo.src) + '">' : '') +
+    '<b' + (logo.src ? ' class="hide"' : '') + '>' + esc(logo.letter || '') + '</b></span>'
+  )
+}
+function wireLogo(el) {
+  const imgs = el.querySelectorAll('.qr-logo img')
+  for (let i = 0; i < imgs.length; i++) {
+    imgs[i].onerror = function () {
+      this.style.display = 'none'
+      if (this.nextSibling) this.nextSibling.className = ''
+    }
+  }
+}
+
+function qrPanel(url, title, text, bigText, cls, logo) {
+  const qr = makeQr(url, !!logo)
   const el = h('div', 'qr f' + (cls ? ' ' + cls : ''))
-  el.innerHTML = '<div class="qr-code">' + qr.createSvgTag(5, 2) + '</div><div class="qr-text"><b>' + esc(title) + '</b><span>' + esc(text) + '</span><em>OK para ampliar</em></div>'
+  el.innerHTML = '<div class="qr-code">' + qr.createSvgTag(5, 2) + logoHtml(logo) + '</div><div class="qr-text"><b>' + esc(title) + '</b><span>' + esc(text) + '</span><em>OK para ampliar</em></div>'
+  wireLogo(el)
   el._act = function () {
-    showBigQr(qr, bigText)
+    showBigQr(qr, bigText, logo)
   }
   return el
 }
 
-function showBigQr(qr, bigText) {
+const CO_LOGO = { src: 'co-logo.png', letter: 'CO' }
+function storeLogo(p, store) {
+  const id = String(p.merchantId || '')
+  return {
+    src: /^\d+$/.test(id) ? 'https://ui.awin.com/images/upload/merchant/profile/' + id + '.png' : null,
+    letter: (store || '?').charAt(0).toUpperCase(),
+  }
+}
+
+function showBigQr(qr, bigText, logo) {
   const ov = h('div', 'overlay')
-  ov.innerHTML = '<div class="overlay-box"><div class="qr-big">' + qr.createSvgTag(12, 2) + '</div><p>' + bigText + '</p><em>Aperte OK ou Voltar para fechar</em></div>'
+  ov.innerHTML = '<div class="overlay-box"><div class="qr-big">' + qr.createSvgTag(12, 2) + logoHtml(logo) + '</div><p>' + bigText + '</p><em>Aperte OK ou Voltar para fechar</em></div>'
+  wireLogo(ov)
   const prevFocus = focused()
   ov._close = function () {
     document.body.removeChild(ov)
@@ -497,9 +615,152 @@ function showBigQr(qr, bigText) {
   document.body.appendChild(ov)
 }
 
+// ---------- favoritos ----------
+function favCard(f) {
+  return { slug: f.slug, merchantSlug: f.merchantSlug, store: f.store, name: f.name, price: f.price, prev: null, drop: null, img: f.img }
+}
+
+// selo do card: quanto mudou desde que a pessoa viu
+function changeBadge(f) {
+  if (f.gone) return '<span class="badge gray">Indisponível</span>'
+  if (f.price == null || f.viewedPrice == null || f.price === f.viewedPrice) return ''
+  const diff = f.price - f.viewedPrice
+  const pct = Math.round((Math.abs(diff) / f.viewedPrice) * 100)
+  const isNew = f.ackPrice != null && f.price !== f.ackPrice
+  return '<span class="badge ' + (diff < 0 ? '' : 'up') + (isNew ? ' new' : '') + '">' + (diff < 0 ? '↓ ' : '↑ ') + (pct || '<1') + '%' + (isNew ? ' · novo' : '') + '</span>'
+}
+
+function openFavorites() {
+  const top = stack[stack.length - 1]
+  if (top && top.isFavorites) return
+  const t = document.querySelector('.toast')
+  if (t) t.style.display = 'none'
+  const s = screen('Favoritos')
+  s.isFavorites = true
+  s.body.appendChild(h('h1', 'title', 'Favoritos'))
+  s.body.appendChild(h('p', 'lead', 'Todo produto que você abre fica aqui. Quando o preço muda, a TV avisa. Use <b>Remover</b> para tirar um produto da lista.'))
+  const opts = h('div', 'priv-opts')
+  const cloud = h('div', 'rm f')
+  const drawCloud = function () {
+    cloud.innerHTML = 'Avisos com o app fechado: <b>' + (consent() === 'cloud' ? 'ligados' : 'desligados') + '</b>'
+  }
+  drawCloud()
+  cloud._act = function () {
+    setConsent(consent() === 'cloud' ? 'local' : 'cloud')
+    drawCloud()
+  }
+  const privacy = h('div', 'rm f', 'Limpar buscas usadas nas recomendações')
+  privacy._act = function () {
+    clearSearches()
+    privacy.textContent = '✓ Buscas apagadas'
+  }
+  const policy = h('div', 'rm f', 'Política de privacidade')
+  policy._act = function () {
+    showBigQr(makeQr(PRIVACY_URL, true), 'Política de privacidade<br><small>comprar.blendibox.com.br/privacidade-tv</small>', CO_LOGO)
+  }
+  if (PARTNER) opts.appendChild(cloud)
+  opts.appendChild(privacy)
+  opts.appendChild(policy)
+  s.body.appendChild(opts)
+  const grid = h('div', 'grid fav-grid')
+  s.body.appendChild(grid)
+  const draw = function () {
+    grid.innerHTML = ''
+    const list = fav.all()
+    if (!list.length) {
+      grid.appendChild(message('Ainda não há produtos. Abra qualquer oferta e ela aparece aqui.'))
+      return
+    }
+    list.forEach(function (f) {
+      const item = h('div', 'fav-item')
+      const card = cardEl(favCard(f), f)
+      item.appendChild(card)
+      const info = h('div', 'fav-since')
+      if (f.viewedPrice != null && f.price != null && f.viewedPrice !== f.price) info.innerHTML = 'Quando você viu: <s>' + money(f.viewedPrice) + '</s>'
+      else info.innerHTML = 'Mesmo preço de quando você viu'
+      item.appendChild(info)
+      const rm = h('div', 'rm f', '✕ Remover')
+      rm._act = function () {
+        const pos = Array.prototype.indexOf.call(grid.children, item)
+        fav.remove(f.merchantSlug, f.slug)
+        draw()
+        // foco vai pro produto que ficou no lugar (ou o último)
+        const cards = grid.querySelectorAll('.card')
+        if (cards.length) focus(cards[Math.min(pos, cards.length - 1)])
+        else focusFirst()
+      }
+      item.appendChild(rm)
+      grid.appendChild(item)
+    })
+  }
+  draw()
+  push(s)
+  fav.acknowledgeAll() // a pessoa já está vendo as mudanças
+}
+
+// ---------- boas-vindas (primeira abertura) ----------
+const PRIVACY_URL = 'https://comprar.blendibox.com.br/privacidade-tv/?utm_source=tv&utm_medium=qr'
+function welcomeScreen() {
+  const el = h('section', 'screen welcome')
+  const box = h('div', 'welcome-box')
+  box.innerHTML =
+    '<h1>Seus produtos favoritos, com alerta de preço!</h1>' +
+    '<p>Tudo o que você visita fica salvo automaticamente em <b>Favoritos</b>. Quando algum produto baixar de preço, avisaremos você diretamente nesta TV!</p>' +
+    (PARTNER
+      ? '<h2>Quer receber avisos mesmo quando o app estiver fechado?</h2>' +
+        '<p>Enviamos ao nosso servidor apenas a lista de produtos visitados, identificada por um código anônimo desta TV. Sem nome, sem <span class="nw">e-mail</span> e sem login.</p>' +
+        '<p class="note">Você pode alterar essa preferência a qualquer momento em Favoritos.</p>'
+      : '<p class="note">Seus favoritos e buscas ficam só nesta TV. Você pode remover produtos a qualquer momento em Favoritos.</p>')
+  const actions = h('div', 'welcome-actions')
+  const choose = function (value) {
+    return function () {
+      setConsent(value)
+      back()
+    }
+  }
+  const yes = h('div', 'btn f', 'Ativar avisos e começar')
+  yes._act = choose(PARTNER ? 'cloud' : 'local')
+  const no = h('div', 'btn ghost f', 'Continuar sem ativar')
+  no._act = choose('local')
+  if (!PARTNER) yes.textContent = 'Começar'
+  actions.appendChild(yes)
+  if (PARTNER) actions.appendChild(no)
+  box.appendChild(actions)
+  el.appendChild(box)
+  el.appendChild(qrPanel(PRIVACY_URL, 'Política de privacidade', 'Aponte a câmera do celular', 'Política de privacidade', 'welcome-qr', CO_LOGO))
+  // Voltar sem escolher = só nesta TV (nada é enviado sem um sim)
+  return { el: el, initialFocus: yes, onClose: function () { if (!consent()) setConsent('local') } }
+}
+
+let toastTimer = null
+function toast(html) {
+  let t = document.querySelector('.toast')
+  if (!t) {
+    t = h('div', 'toast')
+    document.body.appendChild(t)
+  }
+  t.innerHTML = html
+  t.style.display = ''
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(function () {
+    t.style.display = 'none'
+  }, 10000)
+}
+
+function onPriceChanges(changed) {
+  preview(homeDrops)
+  const first = changed[0]
+  toast(
+    '<span class="heart">♥</span><div><b>' + (changed.length === 1 ? 'Um produto que você viu mudou de preço' : changed.length + ' produtos que você viu mudaram de preço') + '</b>' +
+      '<span>' + esc(first.name) + ': ' + money(first.ackPrice) + ' → ' + money(first.price) + '</span>' +
+      '<em><i class="k yellow"></i> Aperte o amarelo para ver</em></div>'
+  )
+  if (stack[0] && stack[0].onShow && stack.length === 1) stack[0].onShow()
+}
+
 // ---------- teclas ----------
 try {
-  ;['ColorF0Red', 'ColorF1Green', 'ChannelUp', 'ChannelDown'].forEach(function (k) {
+  ;['ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ChannelUp', 'ChannelDown'].forEach(function (k) {
     tizen.tvinputdevice.registerKey(k)
   })
 } catch (e) {
@@ -552,9 +813,31 @@ document.addEventListener('keydown', function (e) {
     case KEY.BACKSPACE: back(); break
     case KEY.RED: goHome(); break
     case KEY.GREEN: openSearch(); break
+    case KEY.YELLOW: openFavorites(); break
     default: handled = false
   }
   if (handled) e.preventDefault()
 })
 
 push(homeScreen())
+if (!consent()) push(welcomeScreen())
+fav.startWatching(onPriceChanges)
+fav.onChange(function () {
+  preview(homeDrops)
+  syncSoon()
+})
+syncSoon()
+
+// clique num produto da vitrine do Smart Hub: abre direto o produto
+function openDeepLink() {
+  const link = readDeepLink()
+  if (!link) return
+  goHome()
+  loadProduct(link.m, link.s)
+    .then(function (p) {
+      openProduct(fromIndexEntry(Object.assign({}, p, { merchantSlug: link.m, slug: link.s })))
+    })
+    .catch(function () {})
+}
+openDeepLink()
+window.addEventListener('appcontrol', openDeepLink)

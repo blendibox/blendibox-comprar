@@ -75,6 +75,7 @@ export function getItem(idx) {
       price: row[2],
       prev: row[3] || null,
       drop: row[4] || null,
+      variants: row[5] || 1,
       merchantSlug: m.slug,
       store: m.name,
       img: null,

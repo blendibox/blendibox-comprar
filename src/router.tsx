@@ -9,6 +9,7 @@ import { FavoritesPage } from './pages/FavoritesPage'
 import { CouponsPage } from './pages/CouponsPage'
 import { CouponsMerchantPage } from './pages/CouponsMerchantPage'
 import { PrivacyPage } from './pages/PrivacyPage'
+import { TvPrivacyPage } from './pages/TvPrivacyPage'
 import { TermsPage } from './pages/TermsPage'
 import { AboutPage } from './pages/AboutPage'
 import { FaqPage } from './pages/FaqPage'
@@ -37,6 +38,7 @@ export function AppRoutes() {
         <Route path="perguntas-frequentes" element={<FaqPage />} />
         <Route path="termos" element={<TermsPage />} />
         <Route path="privacidade" element={<PrivacyPage />} />
+        <Route path="privacidade-tv" element={<TvPrivacyPage />} />
         <Route path="lista-de-presentes" element={<RegistryLandingPage />} />
         <Route path="como-funciona" element={<WalkthroughPage />} />
         <Route path="blog" element={<BlogPage />} />

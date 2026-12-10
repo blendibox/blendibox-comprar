@@ -886,6 +886,7 @@ async function main() {
     },
     { routePath: '/termos', title: 'Termos de Uso | Compare Ofertas', description: 'Termos de uso do Compare Ofertas.' },
     { routePath: '/privacidade', title: 'Política de Privacidade | Compare Ofertas', description: 'Política de privacidade e proteção de dados do Compare Ofertas.' },
+    { routePath: '/privacidade-tv', title: 'Privacidade no app de TV | Compare Ofertas', description: 'Quais dados o app Compare Ofertas para Smart TV guarda na TV e envia ao servidor. English version included.' },
     {
       routePath: '/cupons',
       title: 'Cupons de desconto e ofertas das lojas parceiras | Compare Ofertas',
