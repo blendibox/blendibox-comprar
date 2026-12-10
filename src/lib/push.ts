@@ -4,6 +4,11 @@
 // enablePush só é chamado num clique da pessoa (sininho da página do produto
 // ou o lembrete). Quem aceita passa a mandar uma cópia da lista pro Worker
 // (worker/push-worker.js), que lembra com o site fechado.
+//
+// No iPhone/iPad (iOS 16.4+) o Web Push só existe com o site instalado na Tela
+// de Início como app: por isso public/manifest.webmanifest (display:
+// standalone) e o apple-touch-icon no index.html. Fora disso, pushSupported()
+// dá falso e o site mostra a dica de instalar.
 import { VAPID_PUBLIC_KEY } from '../config/push'
 import { NEWSLETTER_WORKER_URL } from '../config/newsletter'
 
