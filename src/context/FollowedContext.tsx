@@ -1,5 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { fetchProduct } from '../lib/api'
+import {
+  detectPushStatus,
+  disablePush as turnPushOff,
+  enablePush as turnPushOn,
+  syncPush,
+  type PushItem,
+  type PushMerge,
+  type PushStatus,
+} from '../lib/push'
 import { useFavorites } from './FavoritesContext'
 
 // Lista "Acompanhando": todo produto aberto entra aqui sozinho (como no app de
@@ -67,6 +76,56 @@ interface FollowedContextValue {
   snooze: (merchantSlug: string, slug: string) => void
   /** confere os preços agora se a última conferência for mais velha que maxAgeMs */
   refresh: (maxAgeMs: number) => void
+  /** notificações no aparelho com o site fechado (ver src/lib/push.ts) */
+  pushStatus: PushStatus
+  /** já descobriu o pushStatus de verdade (antes disso é sempre 'unsupported') */
+  pushChecked: boolean
+  /** liga as notificações; chamar direto no clique (pede permissão ao navegador) */
+  enablePush: () => Promise<PushStatus>
+  disablePush: () => Promise<PushStatus>
+}
+
+function toPushItem(i: FollowedItem): PushItem {
+  return {
+    k: keyOf(i.merchantSlug, i.slug),
+    name: i.productName,
+    image: i.awImageUrl,
+    link: i.link,
+    store: i.merchantDisplayName,
+    currency: i.currency,
+    seenPrice: i.seenPrice,
+    price: i.price,
+    lastSeenAt: i.lastSeenAt,
+    step: i.step,
+    nextAt: i.nextAt,
+    dropAlertPrice: i.dropAlertPrice,
+    checkedAt: i.checkedAt,
+  }
+}
+
+// Junta o que o Worker devolveu (lembrete mandado com o site fechado, preço
+// conferido, ida à loja pela notificação) com a lista do aparelho. Só mexe na
+// mesma visita (lastSeenAt igual); devolve a mesma lista se nada mudou.
+function applyMerge(current: FollowedItem[], merge: PushMerge): FollowedItem[] {
+  const removed = new Set(merge.removed)
+  const byKey = new Map(merge.items.map((m) => [m.k, m]))
+  let changed = false
+  const next = current.flatMap((i) => {
+    const key = keyOf(i.merchantSlug, i.slug)
+    if (removed.has(key)) {
+      changed = true
+      return []
+    }
+    const m = byKey.get(key)
+    if (!m || m.lastSeenAt !== i.lastSeenAt) return [i]
+    const dropAlertPrice = m.dropAlertPrice ?? undefined
+    if (m.step === i.step && m.nextAt === i.nextAt && m.price === i.price && m.checkedAt === i.checkedAt && dropAlertPrice === i.dropAlertPrice) {
+      return [i]
+    }
+    changed = true
+    return [{ ...i, step: m.step, nextAt: m.nextAt, price: m.price, checkedAt: m.checkedAt, dropAlertPrice }]
+  })
+  return changed ? next : current
 }
 
 const ITEMS_KEY = 'compare-ofertas:acompanhando'
@@ -150,6 +209,62 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (ready) writeJson(ITEMS_KEY, items)
   }, [items, ready])
+
+  // Notificações no aparelho: descobre o estado depois de montar (o servidor
+  // não sabe) e, ligadas, manda a lista ao Worker quando ela muda (2 s de
+  // folga pra juntar mudanças) e aplica o que ele devolver.
+  const [pushStatus, setPushStatus] = useState<PushStatus>('unsupported')
+  // Lembretes no site esperam saber se há notificações ligadas e, se houver, a
+  // primeira sincronização: senão o lembrete que já chegou como notificação
+  // apareceria de novo ao abrir o site.
+  const [pushChecked, setPushChecked] = useState(false)
+  const [pushSynced, setPushSynced] = useState(false)
+  const lastSyncedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!ready) return
+    let cancelled = false
+    detectPushStatus().then((status) => {
+      if (cancelled) return
+      setPushStatus(status)
+      setPushChecked(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [ready])
+
+  useEffect(() => {
+    if (!ready || pushStatus !== 'on') return
+    const payload = items.map(toPushItem)
+    const signature = JSON.stringify(payload)
+    if (signature === lastSyncedRef.current) return
+    const first = lastSyncedRef.current === null
+    const timer = window.setTimeout(async () => {
+      lastSyncedRef.current = signature
+      const merge = await syncPush(payload)
+      if (merge) setItems((current) => applyMerge(current, merge))
+      else detectPushStatus().then(setPushStatus)
+      setPushSynced(true)
+    }, first ? 0 : 2000)
+    return () => window.clearTimeout(timer)
+  }, [items, ready, pushStatus])
+
+  const enablePush = useCallback(async () => {
+    const { status, merge } = await turnPushOn(itemsRef.current.map(toPushItem))
+    if (merge) {
+      lastSyncedRef.current = null
+      setItems((current) => applyMerge(current, merge))
+    }
+    setPushStatus(status)
+    return status
+  }, [])
+
+  const disablePush = useCallback(async () => {
+    const status = await turnPushOff()
+    lastSyncedRef.current = null
+    setPushStatus(status)
+    return status
+  }, [])
 
   // Produto que virou favorito sai daqui (passa a valer a regra dos Favoritos).
   useEffect(() => {
@@ -306,14 +421,17 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [ready, refresh])
 
-  const due = ready
-    ? items
+  const due =
+    ready && pushChecked && (pushStatus !== 'on' || pushSynced)
+      ? items
         .filter((i) => i.nextAt != null && i.nextAt <= now)
         .sort((a, b) => Number(isFollowedDrop(b)) - Number(isFollowedDrop(a)) || b.lastSeenAt - a.lastSeenAt)
     : []
 
   return (
-    <FollowedContext.Provider value={{ items, ready, due, remember, remove, clear, snooze, refresh }}>
+    <FollowedContext.Provider
+      value={{ items, ready, due, remember, remove, clear, snooze, refresh, pushStatus, pushChecked, enablePush, disablePush }}
+    >
       {children}
     </FollowedContext.Provider>
   )

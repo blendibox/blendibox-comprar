@@ -62,3 +62,6 @@ scripts/limpar-telefones.mjs
 
 # gerado no build por scripts/generate-legacy-css.mjs (layout sem CSS Grid pra TVs antigas)
 src/legacy.generated.css
+
+# chave PRIVADA das notificações no aparelho (scripts/generate-push-keys.mjs); vai pro Worker com wrangler secret put
+worker/.push-private-key.json

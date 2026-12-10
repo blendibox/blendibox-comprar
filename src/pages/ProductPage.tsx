@@ -33,6 +33,7 @@ import { buildProductFaq } from '../lib/priceInsights'
 import { useComparator } from '../context/ComparatorContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { useFollowed } from '../context/FollowedContext'
+import { PushBell } from '../components/PushBell'
 import { formatSimpleDateBr, isoDateMs, parseBrDate } from '../lib/date'
 import { SITE_URL } from '../config/site'
 
@@ -374,6 +375,8 @@ export function ProductPage() {
               {!isWhatsappReseller && product.merchantDisplayName}
             </a>
           </div>
+          {/* lembretes da lista "Acompanhando" com o site fechado (Web Push); some onde não funciona */}
+          {hasPrice && <PushBell />}
           {isWhatsappReseller && (
             <p className="reseller-notice">
               <MessageCircle size={15} aria-hidden="true" />

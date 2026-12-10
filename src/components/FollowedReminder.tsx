@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Link } from './Link'
 import { formatPrice } from './ProductCard'
-import { TrendingDown } from './Icon'
+import { Bell, TrendingDown } from './Icon'
 import { isFollowedDrop, nextReminder, useFollowed } from '../context/FollowedContext'
 
 const MINUTE_MS = 60 * 1000
@@ -31,9 +31,10 @@ function remindLabel(ms: number) {
 // FollowedContext). Fixo no canto (sem CLS) e some com a barra fixa de
 // "avise-me" (has-fixed-bottombar).
 export function FollowedReminder() {
-  const { due, snooze } = useFollowed()
+  const { due, snooze, pushStatus, enablePush } = useFollowed()
   const { pathname } = useLocation()
   const [quietOn, setQuietOn] = useState<string | null>(null)
+  const [pushMessage, setPushMessage] = useState<string | null>(null)
 
   if (quietOn === pathname) return null
   // não lembra do produto que a pessoa está vendo agora
@@ -81,6 +82,26 @@ export function FollowedReminder() {
             {upcoming == null ? 'Não, obrigado' : remindLabel(upcoming - now)}
           </button>
         </div>
+        {/* oferta das notificações no aparelho: é o melhor momento, a pessoa acabou de pedir pra ser lembrada */}
+        {pushMessage ? (
+          <p className="followed-reminder__push-done" role="status">
+            {pushMessage}
+          </p>
+        ) : (
+          (pushStatus === 'default' || pushStatus === 'off') && (
+            <button
+              type="button"
+              className="followed-reminder__push"
+              onClick={async () => {
+                const status = await enablePush()
+                if (status === 'on') setPushMessage('Pronto! Vamos lembrar neste aparelho, mesmo com o site fechado.')
+                else if (status === 'denied') setPushMessage('As notificações ficaram bloqueadas neste navegador.')
+              }}
+            >
+              <Bell size={14} aria-hidden="true" /> Lembrar também com o site fechado
+            </button>
+          )
+        )}
         <Link to="/favoritos/#acompanhando" className="followed-reminder__list">
           Ver tudo que estamos acompanhando
         </Link>

@@ -39,6 +39,7 @@
 //     preço continuar baixo.
 
 import { handleTv, refreshTvPrices } from './tv-worker.js'
+import { handlePush, runPushReminders } from './push-worker.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_WATCH_ITEMS = 20
@@ -46,6 +47,9 @@ const DAILY_CRON = '0 9 * * *'
 // App de TV: preços dos favoritos das TVs (ver tv-worker.js). Num horário
 // separado pra não dividir o limite de sub-requisições com o aviso por e-mail.
 const TV_CRON = '30 9 * * *'
+// Lembretes da lista "Acompanhando" no aparelho (Web Push, ver push-worker.js):
+// de hora em hora, porque o primeiro lembrete é 1 h depois da visita.
+const PUSH_CRON = '15 * * * *'
 
 function corsHeaders(env, request) {
   const allowed = env.ALLOWED_ORIGIN || '*'
@@ -369,6 +373,11 @@ export default {
       return handleTv(request, env, url)
     }
 
+    // Notificações no aparelho da lista "Acompanhando" (Web Push).
+    if (url.pathname.startsWith('/push/')) {
+      return handlePush(request, env, url, headers)
+    }
+
     // API da lista de presentes (Fase 1).
     if (url.pathname === '/registry' || url.pathname.startsWith('/registry/')) {
       return handleRegistry(request, env, url, headers)
@@ -388,6 +397,9 @@ export default {
       ctx.waitUntil(checkPriceDropsAndNotify(env))
     } else if (event.cron === TV_CRON) {
       ctx.waitUntil(refreshTvPrices(env))
+    } else if (event.cron === PUSH_CRON) {
+      // precisa vir antes do else: qualquer outro horário cai na newsletter semanal
+      ctx.waitUntil(runPushReminders(env))
     } else {
       ctx.waitUntil(sendWeeklyDigest(env))
     }

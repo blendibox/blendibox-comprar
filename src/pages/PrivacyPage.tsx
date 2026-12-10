@@ -93,6 +93,22 @@ export function PrivacyPage() {
       </section>
 
       <section>
+        <h2>Avisos no aparelho (notificações)</h2>
+        <p>
+          Se você tocar em "Avisar neste aparelho" e permitir as notificações no navegador, passamos a lembrar dos
+          produtos da sua lista "Acompanhando" mesmo com o site fechado (1 hora, 1, 2, 7, 15 e 30 dias depois da visita,
+          e na hora se o preço baixar). Pra isso guardamos no nosso servidor (Cloudflare): o endereço técnico de
+          notificação que o seu navegador gera (não identifica você, não tem nome nem e-mail) e a lista dos produtos que
+          você abriu, com o preço visto e a data da visita. A base legal é o seu consentimento.
+        </p>
+        <p>
+          Você desliga quando quiser em Favoritos → "Desligar", ou bloqueando as notificações do site no navegador; ao
+          desligar, apagamos o aparelho e a lista. Produtos saem sozinhos depois de 30 dias da visita, quando você vai à
+          loja ou quando remove da lista.
+        </p>
+      </section>
+
+      <section>
         <h2>App para Smart TV</h2>
         <p>
           O app Compare Ofertas para TV tem uma política própria, com versão em inglês:{' '}

@@ -1,11 +1,57 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Link } from '../components/Link'
 import { useFavorites } from '../context/FavoritesContext'
 import { useFollowed, type FollowedItem } from '../context/FollowedContext'
 import { formatPrice } from '../components/ProductCard'
 import { PriceDropWatchForm } from '../components/PriceDropWatchForm'
-import { Heart, TrendingDown, TrendingUp } from '../components/Icon'
+import { Bell, Heart, TrendingDown, TrendingUp } from '../components/Icon'
+
+// Liga/desliga os avisos da lista "Acompanhando" com o site fechado (Web Push).
+function PushToggle() {
+  const { pushStatus, enablePush, disablePush } = useFollowed()
+  const [busy, setBusy] = useState(false)
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true)
+    await action()
+    setBusy(false)
+  }
+  if (pushStatus === 'unsupported') {
+    // iPhone/iPad: Web Push só com o site instalado na Tela de Início (iOS 16.4+).
+    const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent)
+    return ios ? (
+      <p className="push-toggle push-toggle--tip">
+        <Bell size={15} aria-hidden="true" /> No iPhone, os avisos com o site fechado funcionam depois de adicionar o site à
+        Tela de Início (Compartilhar → Adicionar à Tela de Início).
+      </p>
+    ) : null
+  }
+  if (pushStatus === 'denied') {
+    return (
+      <p className="push-toggle push-toggle--tip">
+        <Bell size={15} aria-hidden="true" /> Os avisos com o site fechado estão bloqueados neste navegador. Dá pra liberar
+        nas configurações do site, no cadeado ao lado do endereço.
+      </p>
+    )
+  }
+  if (pushStatus === 'on') {
+    return (
+      <p className="push-toggle push-toggle--on">
+        <Bell size={15} aria-hidden="true" /> Avisos com o site fechado: <strong>ligados neste aparelho</strong>
+        <button type="button" className="push-toggle__off" disabled={busy} onClick={() => run(disablePush)}>
+          Desligar
+        </button>
+      </p>
+    )
+  }
+  return (
+    <p className="push-toggle">
+      <button type="button" className="push-toggle__on" disabled={busy} onClick={() => run(enablePush)}>
+        <Bell size={15} aria-hidden="true" /> Avisar também com o site fechado
+      </button>
+    </p>
+  )
+}
 
 const HOUR_MS = 60 * 60 * 1000
 
@@ -116,8 +162,10 @@ export function FavoritesPage() {
           <p className="followed-section__intro">
             Produtos que você abriu nos últimos 30 dias. Lembramos deles aqui no site de tempos em tempos, e na hora se o
             preço baixar. Sai da lista quando você vai à loja ou remove (e volta se você abrir o produto de novo); pra
-            guardar de vez, toque no coração. Fica só neste aparelho.
+            guardar de vez, toque no coração. Fica neste aparelho; só se você ligar os avisos com o site fechado uma
+            cópia da lista vai pro nosso servidor, pra poder avisar.
           </p>
+          <PushToggle />
           <div className="compare-grid">
             {followed.items.map((item) => {
               const change = priceChange(item)

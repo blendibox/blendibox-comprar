@@ -19,9 +19,15 @@ compatibility_date = "2026-01-01"
 [triggers]
 # Terceiro (09:30 UTC, todo dia): preços dos favoritos do app de TV
 # (tv-worker.js), separado pra não dividir o limite de sub-requisições.
-crons = ["0 8 * * 1", "0 9 * * *", "30 9 * * *"]
+# Quarto (minuto 15 de toda hora): lembretes da lista "Acompanhando" no
+# aparelho (push-worker.js). O handler `scheduled` trata cada horário; um
+# horário desconhecido cai na newsletter semanal, então todo cron novo precisa
+# do seu ramo lá.
+crons = ["0 8 * * 1", "0 9 * * *", "30 9 * * *", "15 * * * *"]
 
 [vars]
+# Chave pública das notificações no aparelho (ver scripts/generate-push-keys.mjs).
+VAPID_PUBLIC_KEY = "BDzEHdJzEmk4H_CIppe0w9EFp2G5kaWDTUXlV6ZI8QhKa6benBnuOjVYByvg4Umx6_Ntj1MvddYTMYqxN7z3r3M"
 ALLOWED_ORIGIN = "https://comprar.blendibox.com.br"
 SITE_URL = "https://comprar.blendibox.com.br"
 RESEND_SEGMENT_ID = "0236b828-d608-4a80-8216-f2d8d224969b"
@@ -42,7 +48,8 @@ PINTEREST_AD_ACCOUNT_ID = "549764795654"
 binding = "PRICE_WATCH"
 id = "8461f3dc2b4246d0a0e89625c45b6a42"
 
-# D1 da lista de presentes (Fase 1). Schema em worker/registry-schema.sql,
+# D1 da lista de presentes (Fase 1) e das notificações no aparelho (tabelas
+# push_*, schema em worker/push-schema.sql). Schema em worker/registry-schema.sql,
 # aplicado com `wrangler d1 execute blendibox-registry --file=... --remote`.
 [[d1_databases]]
 binding = "REGISTRY_DB"
