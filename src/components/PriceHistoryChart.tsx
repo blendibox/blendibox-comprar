@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { PricePoint } from '../types/product'
 import { formatPrice } from './ProductCard'
-import { formatSimpleDateBr } from '../lib/date'
+import { formatSimpleDateBr, isoDateMs } from '../lib/date'
 
 const WIDTH = 280
 const HEIGHT = 90
@@ -41,6 +41,7 @@ export function PriceHistoryChart({
   currentPrice: currentPriceProp,
   habitualPrice,
   dropPercent,
+  referenceDate,
 }: {
   points: PricePoint[]
   currency: string
@@ -51,6 +52,9 @@ export function PriceHistoryChart({
   // volta ao normal), parecia desconto.
   habitualPrice?: number | null
   dropPercent?: number | null
+  // "Hoje" vindo dos dados do build (o mesmo todayIso do "Menor preço nos
+  // últimos 90 dias" no ProductPage) — base da versão estática, abaixo.
+  referenceDate?: string | null
 }) {
   const [period, setPeriod] = useState<PeriodKey>('30d')
   // "Agora" só é definido depois de montado no cliente. No servidor
@@ -61,8 +65,18 @@ export function PriceHistoryChart({
   // hidratação (erro #418) em praticamente toda página de produto. Adiando
   // pro useEffect, servidor e a 1a renderização do cliente concordam em "sem
   // gráfico ainda" — ele aparece um instante depois, já com o tempo real.
+  //
+  // Enquanto "agora" não existe, o componente mostra a VERSÃO ESTÁTICA: o mesmo
+  // SVG, desenhado com o "hoje" que vem dos dados (referenceDate) e datas em UTC
+  // puro, então servidor e cliente geram exatamente os mesmos pixels. Ela é o
+  // que aparece no HTML pré-renderizado — buscadores, navegadores sem o
+  // JavaScript do site (TVs antigas) e o instante antes da hidratação — e é
+  // trocada pela versão interativa (abas de período + balão) quando o cliente
+  // monta. Com "Economia de dados" ligada no navegador, fica só a estática.
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (connection?.saveData) return
     setNow(Date.now())
   }, [])
 
@@ -83,11 +97,18 @@ export function PriceHistoryChart({
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [isHovering])
 
-  if (points.length < 2 || now == null) return null
+  const staticMode = now == null
+  const lastRecordedIso = points.reduce((latest, p) => (p.date > latest ? p.date : latest), points[0]?.date ?? '')
+  const staticTodayIso = referenceDate && referenceDate > lastRecordedIso ? referenceDate : lastRecordedIso
+  // Estática: tudo em UTC a partir dos dados. Interativa: relógio e fuso do navegador (como antes).
+  const toMs = staticMode ? isoDateMs : dateMs
+  const nowMs = staticMode ? isoDateMs(staticTodayIso) : now
 
-  const sorted = [...points].sort((a, b) => dateMs(a.date) - dateMs(b.date))
-  const firstMs = dateMs(sorted[0].date)
-  const fullSpanDays = (now - firstMs) / DAY_MS
+  if (points.length < 2 || !staticTodayIso) return null
+
+  const sorted = [...points].sort((a, b) => toMs(a.date) - toMs(b.date))
+  const firstMs = toMs(sorted[0].date)
+  const fullSpanDays = (nowMs - firstMs) / DAY_MS
 
   // Só oferece as abas fixas (30/90/180 dias) que realmente cortariam algo do
   // que já temos rastreado — evita mostrar "3 meses" e "6 meses" idênticos a
@@ -96,15 +117,16 @@ export function PriceHistoryChart({
   // não existe). "Tudo" só aparece junto quando há pelo menos um corte
   // significativo pra comparar — sem isso, não faz sentido nenhuma aba.
   const truncatingPeriods = PERIODS.filter((p) => p.days < fullSpanDays)
-  const showPeriodSwitcher = truncatingPeriods.length > 0
+  // Abas não funcionam sem JavaScript — a estática fica no período padrão.
+  const showPeriodSwitcher = !staticMode && truncatingPeriods.length > 0
   const periodTabs: { key: PeriodKey; label: string }[] = showPeriodSwitcher
     ? [...truncatingPeriods, { key: 'all', label: 'Tudo' }]
     : []
 
   const days = period === 'all' ? null : PERIODS.find((p) => p.key === period)?.days ?? 30
-  const windowStart = days == null ? -Infinity : now - days * DAY_MS
+  const windowStart = days == null ? -Infinity : nowMs - days * DAY_MS
 
-  const todayIso = isoOf(now)
+  const todayIso = staticMode ? staticTodayIso : isoOf(nowMs)
   // Preço atual DEFINITIVO = o searchPrice do produto (o valor exibido na
   // página). O último ponto GRAVADO pode estar defasado (gravação é diária no
   // cron), então ele NÃO manda no fim da linha — quem manda é o preço da
@@ -114,7 +136,7 @@ export function PriceHistoryChart({
   // Início do eixo: a janela escolhida, ou a entrada do produto se for mais
   // recente que a janela (não inventa período que ainda não existe).
   const t0 = Math.max(windowStart, firstMs)
-  const t1 = now
+  const t1 = nowMs
   const span = t1 - t0 || 1
 
   // Série visível como degrau dentro de [t0, t1]: âncora inicial com o preço
@@ -128,7 +150,7 @@ export function PriceHistoryChart({
   // da janela (pro eixo), mas o balão deve dizer a data real em que esse preço apareceu.
   let carryDate = sorted[0].date
   for (const p of sorted) {
-    const ms = dateMs(p.date)
+    const ms = toMs(p.date)
     if (ms <= t0) {
       carry = p.price
       carryDate = p.date
@@ -152,7 +174,7 @@ export function PriceHistoryChart({
 
   const plotWidth = WIDTH - PADDING * 2
   const xOfMs = (ms: number) => PADDING + ((ms - t0) / span) * plotWidth
-  const xAt = (iso: string) => xOfMs(dateMs(iso))
+  const xAt = (iso: string) => xOfMs(toMs(iso))
   const yAt =(price: number) => HEIGHT - PADDING - ((price - min) / range) * (HEIGHT - PADDING * 2)
 
   // Coordenadas em degrau: horizontal (preço anterior até a nova data), depois
@@ -194,7 +216,7 @@ export function PriceHistoryChart({
     const t = Math.min(Math.max(hoverT, t0), t1)
     let idx = 0
     for (let i = 0; i < visible.length; i++) {
-      if (dateMs(visible[i].date) <= t) idx = i
+      if (toMs(visible[i].date) <= t) idx = i
       else break
     }
     const price = visible[idx].price
@@ -205,7 +227,7 @@ export function PriceHistoryChart({
 
     const startIso = from === 0 ? carryDate : visible[from].date
     const isCurrent = to === visible.length - 1
-    const thisYear = new Date(now).getFullYear()
+    const thisYear = new Date(nowMs).getFullYear()
     const fmt = (iso: string) => (Number(iso.slice(0, 4)) === thisYear ? formatShortDate(iso) : formatSimpleDateBr(iso))
     let period: string
     if (isCurrent) {
@@ -232,8 +254,11 @@ export function PriceHistoryChart({
     setHoverT(t0 + u * span)
   }
 
+  // Resumo em texto do gráfico (leitor de tela e buscadores).
+  const summary = `Histórico de preço de ${formatShortDate(isoOf(t0))} a ${formatShortDate(todayIso)}: mínimo ${formatPrice(min, currency)}, máximo ${formatPrice(max, currency)}, hoje ${formatPrice(last.price, currency)}.`
+
   return (
-    <div className="price-history">
+    <div className={`price-history${staticMode ? ' price-history--static' : ''}`}>
       <div className="price-history__header">
         <h2>Histórico de preço</h2>
         {showPeriodSwitcher && (
@@ -262,13 +287,19 @@ export function PriceHistoryChart({
         <div
           ref={plotRef}
           className="price-history__plot"
-          onPointerDown={moveHover}
-          onPointerMove={moveHover}
+          onPointerDown={staticMode ? undefined : moveHover}
+          onPointerMove={staticMode ? undefined : moveHover}
           onPointerLeave={(e) => {
-            if (e.pointerType === 'mouse') setHoverT(null)
+            if (!staticMode && e.pointerType === 'mouse') setHoverT(null)
           }}
         >
-          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="price-history__svg" preserveAspectRatio="none">
+          <svg
+            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+            className="price-history__svg"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={summary}
+          >
             <polygon points={areaPoints} fill={lineColor} opacity="0.1" />
             <polyline points={coords.join(' ')} fill="none" stroke={lineColor} strokeWidth="2" />
           </svg>

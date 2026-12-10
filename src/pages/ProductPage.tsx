@@ -387,6 +387,7 @@ export function ProductPage() {
               currentPrice={product.searchPrice}
               habitualPrice={product.previousPrice}
               dropPercent={product.priceDropPercent}
+              referenceDate={lowestPricePoint?.todayIso}
             />
           )}
           {lowestPricePoint && (

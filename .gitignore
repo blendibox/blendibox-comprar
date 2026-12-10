@@ -59,3 +59,6 @@ scripts/manual.txt
 scripts/lista-telefones*
 # Script avulso de limpeza dessa lista — uso local, não faz parte do site.
 scripts/limpar-telefones.mjs
+
+# gerado no build por scripts/generate-legacy-css.mjs (layout sem CSS Grid pra TVs antigas)
+src/legacy.generated.css
