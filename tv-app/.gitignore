@@ -1,0 +1,4 @@
+node_modules
+tizen/*.wgt
+tizen/.sign
+tizen/.buildResult

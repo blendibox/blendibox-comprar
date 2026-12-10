@@ -1,0 +1,13 @@
+{
+  "name": "compare-ofertas-tv",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "qrcode-generator": "1.4.4"
+  }
+}
