@@ -432,7 +432,10 @@ function inlineJson(value) {
 }
 
 // Página leve de variação de produto (ver o laço das páginas de produto): mesmo
-// formato das de endereço antigo em generate-redirects.mjs.
+// formato das de endereço antigo em generate-redirects.mjs. O script leva junto
+// o ?query e o #âncora: o ChatGPT é a maior fonte de visitas (painel de 12/2026)
+// e marca os links com utm_source=chatgpt.com; sem isso a visita chegaria como
+// "Direct". O meta refresh (só sem JS) não consegue repassar a query.
 function variantRedirectHtml(target) {
   return `<!doctype html>
 <html lang="pt-BR">
@@ -441,7 +444,7 @@ function variantRedirectHtml(target) {
 <title>Redirecionando... | Compare Ofertas</title>
 <link rel="canonical" href="${target}" />
 <meta http-equiv="refresh" content="0; url=${target}" />
-<script>location.replace(${JSON.stringify(target)});</script>
+<script>location.replace(${JSON.stringify(target)} + location.search + location.hash);</script>
 </head>
 <body>
 <p><a href="${target}">Ver o produto</a></p>

@@ -36,7 +36,7 @@ function redirectHtml(target) {
 <title>Redirecionando... | Compare Ofertas</title>
 <link rel="canonical" href="${target}" />
 <meta http-equiv="refresh" content="0; url=${target}" />
-<script>location.replace(${JSON.stringify(target)});</script>
+<script>location.replace(${JSON.stringify(target)} + location.search + location.hash);</script>
 </head>
 <body>
 <p>Esta página mudou de endereço. <a href="${target}">Clique aqui se não for redirecionado automaticamente</a>.</p>
