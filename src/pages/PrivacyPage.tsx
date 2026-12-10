@@ -12,7 +12,11 @@ export function PrivacyPage() {
           O Compare Ofertas não exige cadastro nem login. Coletamos dados pessoais apenas quando
           você se cadastra voluntariamente na nossa newsletter, através do seu e-mail. Também
           guardamos localmente no seu navegador (localStorage), sem enviar pra nós, os produtos que
-          você seleciona no comparador — esse dado não sai do seu dispositivo.
+          você seleciona no comparador e a lista "Acompanhando" (os produtos que
+          você abriu nos últimos 30 dias, com o preço visto, pra lembrar deles aqui no site e avisar
+          se baixarem) —
+          esses dados não saem do seu dispositivo. Você pode apagar a lista "Acompanhando" a
+          qualquer momento na página de Favoritos.
         </p>
       </section>
 

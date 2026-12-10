@@ -10,6 +10,8 @@ import { CouponWheelButton } from './components/CouponWheel'
 import { ScrollToTop } from './components/ScrollToTop'
 import { ComparatorProvider } from './context/ComparatorContext'
 import { FavoritesProvider } from './context/FavoritesContext'
+import { FollowedProvider } from './context/FollowedContext'
+import { FollowedReminder } from './components/FollowedReminder'
 import { usePinterestOutboundClicks } from './hooks/usePinterestEvent'
 
 export function Layout() {
@@ -33,6 +35,7 @@ export function Layout() {
   return (
     <ComparatorProvider>
       <FavoritesProvider>
+        <FollowedProvider>
         <ScrollToTop />
         <SeasonalBanner />
         <TopBar />
@@ -49,6 +52,9 @@ export function Layout() {
         <Footer />
         <ComparatorTray />
         {!onRegistry && <CouponWheelButton suppressExitIntent={onProductPage} />}
+        {/* na página de Favoritos a lista já aparece inteira */}
+        {!pathname.startsWith('/favoritos') && <FollowedReminder />}
+        </FollowedProvider>
       </FavoritesProvider>
     </ComparatorProvider>
   )

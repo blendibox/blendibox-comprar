@@ -32,6 +32,7 @@ import { FaqBlock } from '../components/FaqBlock'
 import { buildProductFaq } from '../lib/priceInsights'
 import { useComparator } from '../context/ComparatorContext'
 import { useFavorites } from '../context/FavoritesContext'
+import { useFollowed } from '../context/FollowedContext'
 import { formatSimpleDateBr, isoDateMs, parseBrDate } from '../lib/date'
 import { SITE_URL } from '../config/site'
 
@@ -147,6 +148,13 @@ export function ProductPage() {
 
   const { isSelected, toggle, isFull } = useComparator()
   const { isFavorite, toggle: toggleFavorite } = useFavorites()
+  // Lista "Acompanhando" (ver FollowedContext): abrir o produto já guarda, com o
+  // preço visto agora. O próprio contexto ignora favorito, produto sem preço e
+  // o que a pessoa já levou pra loja ou removeu.
+  const { remember: rememberFollowed } = useFollowed()
+  useEffect(() => {
+    if (productReady && product) rememberFollowed(product)
+  }, [productReady, product, rememberFollowed])
   // Fotos adicionais que não abrem pra este visitante saem da galeria. A primeira
   // (principal) nunca é escondida.
   const brokenPhotos = useBrokenPhotos(product ? getGalleryImages(product).slice(1) : [])

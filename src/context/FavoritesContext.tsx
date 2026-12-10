@@ -14,6 +14,8 @@ const STORAGE_KEY = 'compare-ofertas:favoritos'
 
 interface FavoritesContextValue {
   items: FavoriteItem[]
+  /** já leu o localStorage (antes disso `items` está sempre vazio) */
+  ready: boolean
   isFavorite: (merchantSlug: string, slug: string) => boolean
   toggle: (item: FavoriteItem) => void
   remove: (merchantSlug: string, slug: string) => void
@@ -76,7 +78,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   const clear = () => setItems([])
 
   return (
-    <FavoritesContext.Provider value={{ items, isFavorite, toggle, remove, clear }}>
+    <FavoritesContext.Provider value={{ items, ready, isFavorite, toggle, remove, clear }}>
       {children}
     </FavoritesContext.Provider>
   )
