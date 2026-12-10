@@ -7,6 +7,7 @@
 //   public/data/products/{vertical}/{merchant}/{slug}.json — detalhe completo por produto
 //   public/data/merchants.json, public/data/meta.json
 import { gunzipSync } from 'node:zlib'
+import { checkCatalog, MIN_CATALOG_RATIO, MERCHANT_MIN_RATIO } from './lib/catalogGuard.mjs'
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -421,21 +422,21 @@ async function writeInBatches(items, batchSize, writeFn) {
 // publicar ou podar qualquer coisa — site "velho e completo" ganha de "novo e
 // pela metade". Se a redução for de propósito (loja desativada), rodar o
 // workflow manualmente com "allow_shrink" marcado.
-const MIN_CATALOG_RATIO = 0.7
+// Regras (catálogo inteiro abaixo de 70% OU uma loja grande quase sumindo) em
+// scripts/lib/catalogGuard.mjs.
 const BASELINE_HISTORY_PATH = path.join(ROOT, 'data', 'price-history.json')
 
-async function assertCatalogNotCollapsed(vitrineCount) {
-  let baseline = 0
+async function assertCatalogNotCollapsed(todayKeys) {
+  let baselineKeys = []
   try {
-    baseline = Object.keys(JSON.parse(await readFile(BASELINE_HISTORY_PATH, 'utf-8'))).length
+    baselineKeys = Object.keys(JSON.parse(await readFile(BASELINE_HISTORY_PATH, 'utf-8')))
   } catch {
     console.log('[trava] sem price-history.json versionado pra comparar — seguindo sem a checagem.')
     return
   }
-  if (!baseline) return
-  const ratio = vitrineCount / baseline
-  const summary = `vitrine de hoje: ${vitrineCount} produtos, referência (último build bom): ${baseline} (${(ratio * 100).toFixed(0)}%)`
-  if (ratio >= MIN_CATALOG_RATIO) {
+  if (!baselineKeys.length) return
+  const { ok, summary } = checkCatalog(baselineKeys, todayKeys)
+  if (ok) {
     console.log(`[trava] catálogo ok — ${summary}.`)
     return
   }
@@ -444,8 +445,8 @@ async function assertCatalogNotCollapsed(vitrineCount) {
     return
   }
   throw new Error(
-    `Feed da Awin parece incompleto (${summary}; mínimo ${MIN_CATALOG_RATIO * 100}%). ` +
-      `Build abortado pra não publicar o catálogo pela metade nem apagar o histórico de preços. ` +
+    `Feed da Awin parece incompleto (${summary}; mínimo ${MIN_CATALOG_RATIO * 100}% do total e ${MERCHANT_MIN_RATIO * 100}% de cada loja grande). ` +
+      `Build abortado pra não publicar o catálogo incompleto nem apagar o histórico de preços. ` +
       `Se a redução é intencional (loja desativada), rode o workflow manualmente com "allow_shrink" marcado.`
   )
 }
@@ -854,7 +855,7 @@ async function main() {
   // estado versionado (redirects da Shopee). Se o feed da Awin veio pela
   // metade, é aqui que tem que parar — antes de tocar em qualquer coisa.
   try {
-    await assertCatalogNotCollapsed(groupRepresentative.size)
+    await assertCatalogNotCollapsed([...groupRepresentative.values()].map((p) => `${p.merchantSlug}/${p.slug}`))
   } catch (err) {
     await markFeedUnavailable(err)
     throw err
