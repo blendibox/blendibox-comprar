@@ -4,6 +4,7 @@ import { Link } from './Link'
 import { formatPrice } from './ProductCard'
 import { Bell, TrendingDown } from './Icon'
 import { isFollowedDrop, nextReminder, useFollowed } from '../context/FollowedContext'
+import { PUSH_HELP } from '../lib/push'
 
 const MINUTE_MS = 60 * 1000
 const HOUR_MS = 60 * MINUTE_MS
@@ -85,7 +86,8 @@ export function FollowedReminder() {
         {/* oferta das notificações no aparelho: é o melhor momento, a pessoa acabou de pedir pra ser lembrada */}
         {pushMessage ? (
           <p className="followed-reminder__push-done" role="status">
-            {pushMessage}
+            {/* ligou sozinho depois do "Permitir" na barra de endereço (ver FollowedContext) */}
+            {pushStatus === 'on' ? 'Pronto! Vamos lembrar neste aparelho, mesmo com o site fechado.' : pushMessage}
           </p>
         ) : (
           (pushStatus === 'default' || pushStatus === 'off') && (
@@ -95,7 +97,9 @@ export function FollowedReminder() {
               onClick={async () => {
                 const status = await enablePush()
                 if (status === 'on') setPushMessage('Pronto! Vamos lembrar neste aparelho, mesmo com o site fechado.')
-                else if (status === 'denied') setPushMessage('As notificações ficaram bloqueadas neste navegador.')
+                else if (status === 'denied') setPushMessage(PUSH_HELP.denied)
+                else if (status === 'default') setPushMessage(PUSH_HELP.dismissed)
+                else setPushMessage(PUSH_HELP.failed)
               }}
             >
               <Bell size={14} aria-hidden="true" /> Lembrar também com o site fechado

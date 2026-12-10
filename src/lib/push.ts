@@ -42,6 +42,19 @@ export interface PushMerge {
   removed: string[]
 }
 
+// Orientação quando o pedido não vira "Permitir". Com as "mensagens mais
+// discretas" (o Chrome liga sozinho pra quem costuma recusar notificações; no
+// Edge vem ligado) não abre janela: aparece só um sininho riscado na barra de
+// endereço. Ignorado ou fechado, volta como "default"; depois de alguns pedidos
+// sem resposta o navegador bloqueia o site ("denied") e só a pessoa desfaz.
+export const PUSH_HELP = {
+  dismissed:
+    'Falta o "Permitir": se apareceu só um sininho na barra de endereço, clique nele e escolha Permitir. A gente liga os avisos sozinho em seguida.',
+  denied:
+    'Os avisos estão bloqueados neste navegador. Pra liberar: clique no ícone à esquerda do endereço do site → Notificações → Permitir, e recarregue a página.',
+  failed: 'Não deu pra ligar os avisos agora. Tente de novo em instantes.',
+}
+
 const SW_URL = '/push-sw.js'
 const ON_KEY = 'compare-ofertas:avisos-aparelho'
 

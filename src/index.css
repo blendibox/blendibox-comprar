@@ -2706,7 +2706,10 @@ body.has-fixed-bottombar .followed-reminder {
   min-height: 56px;
   margin-top: 12px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
 }
 
 .push-bell {
@@ -2785,11 +2788,22 @@ button.push-bell:disabled {
 
 .push-bell__message {
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  max-width: 52ch;
   font-size: 13px;
+  line-height: 1.45;
   color: #4b5563;
+}
+
+.push-bell__message svg {
+  vertical-align: -2px;
+}
+
+.push-bell__message--blocked {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
 }
 
 /* Balança a cada 2 s: um "dlim-dlom" rápido no começo do ciclo e parado no
@@ -2943,6 +2957,12 @@ button.push-bell:disabled {
 
 .push-toggle--on strong {
   color: var(--color-green);
+}
+
+.push-toggle__hint {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: #4b5563;
 }
 
 .push-toggle__on,

@@ -10,6 +10,7 @@ export const ICON_NAMES = [
   'Baby',
   'BadgeCheck',
   'Bell',
+  'BellOff',
   'BookOpen',
   'Cake',
   'CalendarDays',

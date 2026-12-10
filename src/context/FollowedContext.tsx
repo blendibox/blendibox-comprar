@@ -249,7 +249,7 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [items, ready, pushStatus])
 
-  const enablePush = useCallback(async () => {
+  const finishEnable = useCallback(async () => {
     const { status, merge } = await turnPushOn(itemsRef.current.map(toPushItem))
     if (merge) {
       lastSyncedRef.current = null
@@ -258,6 +258,42 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
     setPushStatus(status)
     return status
   }, [])
+
+  // "Clique automático": com as mensagens mais discretas do Chrome (e no Edge)
+  // o pedido vira um sininho na barra de endereço e a resposta chega DEPOIS que
+  // o requestPermission já voltou "default". Então, depois de um pedido sem
+  // resposta, fica de olho na permissão por 3 min: virou "Permitir", termina a
+  // inscrição sozinho (com permissão dada, inscrever não precisa de clique).
+  const watchingRef = useRef(false)
+  const watchPermission = useCallback(() => {
+    if (watchingRef.current || !navigator.permissions?.query) return
+    watchingRef.current = true
+    navigator.permissions
+      .query({ name: 'notifications' as PermissionName })
+      .then((permission) => {
+        const stop = window.setTimeout(() => {
+          permission.onchange = null
+          watchingRef.current = false
+        }, 3 * 60 * 1000)
+        permission.onchange = () => {
+          if (permission.state === 'prompt') return
+          permission.onchange = null
+          window.clearTimeout(stop)
+          watchingRef.current = false
+          if (permission.state === 'granted') void finishEnable()
+          else setPushStatus('denied')
+        }
+      })
+      .catch(() => {
+        watchingRef.current = false
+      })
+  }, [finishEnable])
+
+  const enablePush = useCallback(async () => {
+    const status = await finishEnable()
+    if (status === 'default') watchPermission()
+    return status
+  }, [finishEnable, watchPermission])
 
   const disablePush = useCallback(async () => {
     const status = await turnPushOff()

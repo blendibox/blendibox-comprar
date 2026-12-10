@@ -5,16 +5,21 @@ import { useFavorites } from '../context/FavoritesContext'
 import { useFollowed, type FollowedItem } from '../context/FollowedContext'
 import { formatPrice } from '../components/ProductCard'
 import { PriceDropWatchForm } from '../components/PriceDropWatchForm'
-import { Bell, Heart, TrendingDown, TrendingUp } from '../components/Icon'
+import { Bell, BellOff, Heart, TrendingDown, TrendingUp } from '../components/Icon'
+import { PUSH_HELP } from '../lib/push'
 
 // Liga/desliga os avisos da lista "Acompanhando" com o site fechado (Web Push).
 function PushToggle() {
   const { pushStatus, enablePush, disablePush } = useFollowed()
   const [busy, setBusy] = useState(false)
+  const [hint, setHint] = useState<string | null>(null)
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true)
-    await action()
+    setHint(null)
+    const status = await action()
     setBusy(false)
+    if (status === 'default') setHint(PUSH_HELP.dismissed)
+    else if (status === 'off' && action === enablePush) setHint(PUSH_HELP.failed)
   }
   if (pushStatus === 'unsupported') {
     // iPhone/iPad: Web Push só com o site instalado na Tela de Início (iOS 16.4+).
@@ -29,8 +34,7 @@ function PushToggle() {
   if (pushStatus === 'denied') {
     return (
       <p className="push-toggle push-toggle--tip">
-        <Bell size={15} aria-hidden="true" /> Os avisos com o site fechado estão bloqueados neste navegador. Dá pra liberar
-        nas configurações do site, no cadeado ao lado do endereço.
+        <BellOff size={15} aria-hidden="true" /> {PUSH_HELP.denied}
       </p>
     )
   }
@@ -49,6 +53,7 @@ function PushToggle() {
       <button type="button" className="push-toggle__on" disabled={busy} onClick={() => run(enablePush)}>
         <Bell size={15} aria-hidden="true" /> Avisar também com o site fechado
       </button>
+      {hint && <span className="push-toggle__hint">{hint}</span>}
     </p>
   )
 }

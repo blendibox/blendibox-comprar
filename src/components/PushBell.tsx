@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Bell, Check } from './Icon'
+import { Bell, BellOff, Check } from './Icon'
 import { useFollowed } from '../context/FollowedContext'
+import { PUSH_HELP } from '../lib/push'
 
 // Confete do sininho: peças com destino, giro, cor e atraso sorteados uma vez
 // por clique (só no navegador, depois do clique, então não afeta o HTML do
@@ -48,6 +49,8 @@ export function PushBell() {
   const [burst, setBurst] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  // Resposta do último clique que não ligou (pedido ignorado/fechado ou falha).
+  const [hint, setHint] = useState<string | null>(null)
 
   let content: React.ReactNode = null
   if (!pushChecked) {
@@ -63,8 +66,8 @@ export function PushBell() {
     }
   } else if (pushStatus === 'denied') {
     content = (
-      <p className="push-bell__message">
-        {message ?? 'Avisos bloqueados neste navegador. Dá pra liberar no cadeado ao lado do endereço.'}
+      <p className="push-bell__message push-bell__message--blocked">
+        <BellOff size={14} aria-hidden="true" /> {PUSH_HELP.denied}
       </p>
     )
   } else if (pushStatus === 'on') {
@@ -73,7 +76,7 @@ export function PushBell() {
         <span className="push-bell__icon">
           <Check size={16} strokeWidth={2.5} aria-hidden="true" />
         </span>
-        <span>{message ?? 'Lembretes ligados neste aparelho'}</span>
+        <span>{message ?? (burst > 0 ? 'Pronto! Vamos lembrar deste produto neste aparelho' : 'Lembretes ligados neste aparelho')}</span>
         {burst > 0 && <Confetti key={burst} />}
       </p>
     )
@@ -81,22 +84,31 @@ export function PushBell() {
     const onClick = async () => {
       setBurst((b) => b + 1)
       setBusy(true)
+      setHint(null)
       const status = await enablePush()
       setBusy(false)
       if (status === 'on') setMessage('Pronto! Vamos lembrar deste produto neste aparelho')
-      else if (status === 'denied') setMessage('As notificações ficaram bloqueadas neste navegador. Dá pra liberar no cadeado ao lado do endereço.')
+      else if (status === 'default') setHint(PUSH_HELP.dismissed)
+      else if (status === 'off') setHint(PUSH_HELP.failed)
     }
     content = (
-      <button type="button" className="push-bell" onClick={onClick} disabled={busy}>
-        <span className="push-bell__icon push-bell__icon--swing">
-          <Bell size={18} aria-hidden="true" />
-        </span>
-        <span className="push-bell__text">
-          <strong>Avisar neste aparelho</strong>
-          <small>quedas de preço e lembretes, mesmo com o site fechado</small>
-        </span>
-        {burst > 0 && <Confetti key={burst} />}
-      </button>
+      <>
+        <button type="button" className="push-bell" onClick={onClick} disabled={busy}>
+          <span className="push-bell__icon push-bell__icon--swing">
+            <Bell size={18} aria-hidden="true" />
+          </span>
+          <span className="push-bell__text">
+            <strong>{busy ? 'Aguardando o navegador…' : 'Avisar neste aparelho'}</strong>
+            <small>quedas de preço e lembretes, mesmo com o site fechado</small>
+          </span>
+          {burst > 0 && <Confetti key={burst} />}
+        </button>
+        {hint && (
+          <p className="push-bell__message" role="status">
+            {hint}
+          </p>
+        )}
+      </>
     )
   }
 
