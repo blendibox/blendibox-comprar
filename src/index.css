@@ -2472,6 +2472,323 @@ a {
   color: #4b5563;
 }
 
+.followed-section--first {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: none;
+}
+
+.followed-section__lead {
+  max-width: 62ch;
+  margin: 0 auto 6px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-navy);
+  text-wrap: balance;
+}
+
+.followed-section__empty {
+  margin: 8px auto 28px;
+  padding: 18px 20px;
+  max-width: 62ch;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  text-align: center;
+  color: #4b5563;
+}
+
+/* Painel "Avisos de preço" (PushStatusPanel) */
+.push-panel {
+  margin: 4px auto 24px;
+  max-width: 640px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.push-panel--on {
+  border-color: #bbf7d0;
+  background: linear-gradient(135deg, #f0fdf4, #ecfeff);
+}
+
+.push-panel--blocked {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.push-panel__icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.push-panel--on .push-panel__icon {
+  background: var(--color-green);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgba(10, 125, 63, 0.12);
+}
+
+.push-panel--blocked .push-panel__icon {
+  background: #fde68a;
+  color: #78350f;
+}
+
+.push-panel__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.push-panel__label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.push-panel__state {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-navy);
+}
+
+.push-panel--on .push-panel__state {
+  color: var(--color-green);
+}
+
+.push-panel--blocked .push-panel__state {
+  color: #92400e;
+}
+
+.push-panel__text,
+.push-panel__hint {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #374151;
+}
+
+.push-panel__hint {
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.push-panel__action {
+  flex-shrink: 0;
+}
+
+.push-panel__on,
+.push-panel__off {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.push-panel__on {
+  padding: 10px 16px;
+  border: none;
+  background: var(--color-green);
+  color: #fff;
+}
+
+.push-panel__off {
+  padding: 8px 14px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+}
+
+.push-panel__on:focus-visible,
+.push-panel__off:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .push-panel {
+    flex-wrap: wrap;
+  }
+
+  .push-panel__action {
+    flex-basis: 100%;
+  }
+
+  .push-panel__on,
+  .push-panel__off {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* "Como funciona?" + Acompanhamento × Favoritos */
+.followed-how {
+  margin: 36px auto 0;
+  max-width: 720px;
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: var(--color-band);
+}
+
+.followed-how {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.followed-how__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-navy);
+}
+
+.followed-how__summary::-webkit-details-marker {
+  display: none;
+}
+
+.followed-how__summary:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.followed-how__chevron {
+  flex-shrink: 0;
+  color: var(--color-green);
+  transition: transform 0.2s ease;
+}
+
+.followed-how[open] .followed-how__chevron {
+  transform: rotate(180deg);
+}
+
+.followed-how[open] {
+  padding-bottom: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .followed-how__chevron {
+    transition: none;
+  }
+}
+
+.followed-how__list {
+  margin: 0 0 18px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.followed-compare {
+  overflow-x: auto;
+}
+
+.followed-compare table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.followed-compare caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 8px;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.followed-compare th,
+.followed-compare td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.followed-compare thead th {
+  font-size: 13px;
+  color: var(--color-green);
+  white-space: nowrap;
+}
+
+.followed-compare thead th svg {
+  vertical-align: -2px;
+  color: var(--color-pink);
+}
+
+.followed-compare tbody th {
+  width: 32%;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.followed-compare tbody tr:last-child th,
+.followed-compare tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.followed-how__privacy {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4b5563;
+}
+
+.followed-tagline {
+  margin: 32px auto 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--color-navy);
+}
+
+.followed-tagline span:last-of-type {
+  color: var(--color-green);
+}
+
+.followed-tagline small {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #6b7280;
+}
+
 .compare-card--dropped {
   box-shadow: 0 0 0 2px var(--color-green), 0 1px 3px rgba(0, 0, 0, 0.08);
 }
@@ -2506,21 +2823,29 @@ a {
   padding: 10px 16px;
 }
 
-.followed-card__favorite {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 9px 12px;
-  border: 1px solid var(--color-pink);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--color-pink);
-  font-weight: 600;
-  cursor: pointer;
+/* Coração dos cards de Favoritos e Acompanhamento: o mesmo das listagens
+   (.product-card__favorite), no canto superior oposto ao × de remover. */
+.compare-card__fav {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
 }
 
-.followed-card__favorite:hover {
-  background: #fdf2f8;
+.compare-card__fav:hover {
+  border-color: var(--color-pink);
+  color: var(--color-pink);
+}
+
+.compare-card__fav:focus-visible {
+  outline: 2px solid var(--color-pink);
+  outline-offset: 2px;
+}
+
+.compare-card__remove {
+  z-index: 1;
 }
 
 /* Lembrete da lista "Acompanhando" (FollowedReminder), estilo carrinho
@@ -2681,8 +3006,7 @@ body.has-fixed-bottombar .followed-reminder {
 .followed-reminder__yes:focus-visible,
 .followed-reminder__no:focus-visible,
 .followed-reminder__list:focus-visible,
-.followed-reminder__name:focus-visible,
-.followed-card__favorite:focus-visible {
+.followed-reminder__name:focus-visible {
   outline: 2px solid var(--color-teal-a11y);
   outline-offset: 2px;
 }
@@ -3097,60 +3421,6 @@ button.push-bell:disabled {
   font-size: 12px;
   font-weight: 600;
   color: var(--color-green);
-}
-
-/* Liga/desliga dos avisos com o site fechado na página de Favoritos */
-.push-toggle {
-  margin: -8px auto 20px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 14px;
-  color: #374151;
-  text-align: center;
-}
-
-.push-toggle--tip {
-  max-width: 62ch;
-  font-size: 13px;
-  color: #4b5563;
-}
-
-.push-toggle--on strong {
-  color: var(--color-green);
-}
-
-.push-toggle__hint {
-  flex-basis: 100%;
-  font-size: 13px;
-  color: #4b5563;
-}
-
-.push-toggle__on,
-.push-toggle__off {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: 999px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.push-toggle__on {
-  padding: 8px 14px;
-  border: 1px solid var(--color-green);
-  background: #f0fdf4;
-  color: var(--color-green);
-}
-
-.push-toggle__off {
-  padding: 4px 10px;
-  border: 1px solid #d1d5db;
-  background: #fff;
-  color: #374151;
-  font-size: 13px;
 }
 
 /* Cupons */

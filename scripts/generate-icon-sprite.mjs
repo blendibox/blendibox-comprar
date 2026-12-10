@@ -18,7 +18,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as lucide from 'lucide-react'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ICON_NAMES } from './lib/iconNames.mjs'
@@ -26,8 +26,15 @@ import { ICON_NAMES } from './lib/iconNames.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 
+// Mesmo nome que o lucide usa e que src/components/Icon.tsx referencia:
+// "Link2" → "link-2" (hífen antes do número). Sem a segunda troca saía
+// "link2" e os ícones com número (link-2, share-2, trash-2, check-circle-2)
+// não apareciam no site — o <use> apontava pra um símbolo que não existia.
 function toKebab(name) {
-  return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([a-zA-Z])([0-9])/g, '$1-$2')
+    .toLowerCase()
 }
 
 async function main() {
@@ -46,6 +53,20 @@ async function main() {
   const outPath = path.join(ROOT, 'public', 'icons-sprite.svg')
   await writeFile(outPath, sprite)
   console.log(`Sprite de ícones gerado: ${ICON_NAMES.length} ícones, ${(sprite.length / 1024).toFixed(1)}KB (public/icons-sprite.svg).`)
+
+  // Todo ícone que o site usa (makeIcon('...') em src/components/Icon.tsx) tem
+  // que existir no sprite com o mesmo nome — senão o <use> aponta pro nada e o
+  // ícone some sem erro nenhum (foi o que aconteceu com link-2/share-2/trash-2/
+  // check-circle-2 até 10/12/2026). Falha o build em vez de publicar sem ícone.
+  const iconSource = await readFile(path.join(ROOT, 'src', 'components', 'Icon.tsx'), 'utf-8')
+  const ids = new Set(ICON_NAMES.map(toKebab))
+  const missing = [...iconSource.matchAll(/makeIcon\('([a-z0-9-]+)'\)/g)].map((m) => m[1]).filter((n) => !ids.has(n))
+  if (missing.length) {
+    throw new Error(
+      `Ícone usado em src/components/Icon.tsx sem símbolo no sprite: ${missing.join(', ')}. ` +
+        'Adicione o nome em scripts/lib/iconNames.mjs (ou corrija o nome em makeIcon).'
+    )
+  }
 }
 
 main().catch((err) => {

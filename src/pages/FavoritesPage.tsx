@@ -5,59 +5,85 @@ import { useFavorites } from '../context/FavoritesContext'
 import { useFollowed, type FollowedItem } from '../context/FollowedContext'
 import { formatPrice } from '../components/ProductCard'
 import { PriceDropWatchForm } from '../components/PriceDropWatchForm'
-import { Bell, BellOff, Heart, TrendingDown, TrendingUp } from '../components/Icon'
+import { Bell, BellOff, ChevronDown, Heart, TrendingDown, TrendingUp } from '../components/Icon'
 import { PUSH_HELP } from '../lib/push'
 
-// Liga/desliga os avisos da lista "Acompanhando" com o site fechado (Web Push).
-function PushToggle() {
-  const { pushStatus, enablePush, disablePush, openPushGuide } = useFollowed()
+// Painel de status dos avisos com o site fechado (Web Push) da lista
+// "Seus produtos em acompanhamento". Tom de "o site trabalha por você", não de
+// configuração técnica (texto revisto com a dona do site em 10/12/2026).
+function PushStatusPanel() {
+  const { pushStatus, pushChecked, enablePush, disablePush, openPushGuide } = useFollowed()
   const [busy, setBusy] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
-  const run = async (action: () => Promise<unknown>) => {
+  if (!pushChecked) return null
+
+  const run = async (action: () => Promise<unknown>, turningOn: boolean) => {
     setBusy(true)
     setHint(null)
     const status = await action()
     setBusy(false)
     if (status === 'default') setHint(PUSH_HELP.dismissed)
-    else if (status === 'off' && action === enablePush) setHint(PUSH_HELP.failed)
+    else if (status === 'off' && turningOn) setHint(PUSH_HELP.failed)
   }
+
   if (pushStatus === 'unsupported') {
     // iPhone/iPad: Web Push só com o site instalado na Tela de Início (iOS 16.4+).
-    const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent)
-    return ios ? (
-      <p className="push-toggle push-toggle--tip">
-        <Bell size={15} aria-hidden="true" /> No iPhone, os avisos com o site fechado funcionam depois de adicionar o site à
-        Tela de Início (Compartilhar → Adicionar à Tela de Início).
-      </p>
-    ) : null
-  }
-  if (pushStatus === 'denied') {
+    if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return null
     return (
-      <p className="push-toggle push-toggle--tip">
-        <BellOff size={15} aria-hidden="true" /> {PUSH_HELP.denied}{' '}
-        <button type="button" className="push-bell__how" onClick={() => openPushGuide('blocked')}>
-          Mostrar como liberar
-        </button>
-      </p>
+      <div className="push-panel push-panel--off">
+        <span className="push-panel__icon">
+          <Bell size={20} aria-hidden="true" />
+        </span>
+        <div className="push-panel__body">
+          <p className="push-panel__label">Avisos de preço</p>
+          <p className="push-panel__text">
+            No iPhone, os avisos com o site fechado funcionam depois de adicionar o site à Tela de Início (Compartilhar →
+            Adicionar à Tela de Início).
+          </p>
+        </div>
+      </div>
     )
   }
-  if (pushStatus === 'on') {
-    return (
-      <p className="push-toggle push-toggle--on">
-        <Bell size={15} aria-hidden="true" /> Avisos com o site fechado: <strong>ligados neste aparelho</strong>
-        <button type="button" className="push-toggle__off" disabled={busy} onClick={() => run(disablePush)}>
-          Desligar
-        </button>
-      </p>
-    )
-  }
+
+  const on = pushStatus === 'on'
+  const blocked = pushStatus === 'denied'
   return (
-    <p className="push-toggle">
-      <button type="button" className="push-toggle__on" disabled={busy} onClick={() => run(enablePush)}>
-        <Bell size={15} aria-hidden="true" /> Avisar também com o site fechado
-      </button>
-      {hint && <span className="push-toggle__hint">{hint}</span>}
-    </p>
+    <div className={`push-panel push-panel--${on ? 'on' : blocked ? 'blocked' : 'off'}`} role="status">
+      <span className="push-panel__icon">
+        {blocked ? <BellOff size={20} aria-hidden="true" /> : <Bell size={20} aria-hidden="true" />}
+      </span>
+      <div className="push-panel__body">
+        <p className="push-panel__label">Avisos de preço</p>
+        <p className="push-panel__state">{on ? 'Ativados' : blocked ? 'Bloqueados neste navegador' : 'Desativados'}</p>
+        <p className="push-panel__text">
+          {on ? (
+            <>
+              <strong>Você está recebendo alertas!</strong> Avisaremos quando os preços baixarem, mesmo com o site fechado.
+            </>
+          ) : blocked ? (
+            PUSH_HELP.denied
+          ) : (
+            'Ative para saber na hora quando um preço baixar e receber os lembretes, mesmo com o site fechado.'
+          )}
+        </p>
+        {hint && <p className="push-panel__hint">{hint}</p>}
+      </div>
+      <div className="push-panel__action">
+        {on ? (
+          <button type="button" className="push-panel__off" disabled={busy} onClick={() => run(disablePush, false)}>
+            Desativar avisos
+          </button>
+        ) : blocked ? (
+          <button type="button" className="push-panel__on" onClick={() => openPushGuide('blocked')}>
+            Mostrar como liberar
+          </button>
+        ) : (
+          <button type="button" className="push-panel__on" disabled={busy} onClick={() => run(enablePush, true)}>
+            <Bell size={16} aria-hidden="true" /> Ativar avisos
+          </button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -78,7 +104,7 @@ export function FavoritesPage() {
   const { hash } = useLocation()
   const followedRef = useRef<HTMLElement>(null)
 
-  // Ao abrir a página: confere os preços da lista "Acompanhando" se a última
+  // Ao abrir a página: confere os preços da lista de acompanhamento se a última
   // conferência tiver mais de 1 h (vale também com "Economia de dados", porque
   // aqui foi a pessoa que pediu).
   const { ready: followedReady, refresh, due, snooze } = followed
@@ -92,8 +118,8 @@ export function FavoritesPage() {
     for (const item of due) snooze(item.merchantSlug, item.slug)
   }, [due, snooze])
 
-  // Link do aviso (/favoritos/#acompanhando): a seção só existe depois de ler o
-  // localStorage, então a rolagem nativa do navegador até a âncora não acontece.
+  // Link do lembrete (/favoritos/#acompanhando): a lista só aparece depois de ler
+  // o localStorage, então a rolagem nativa do navegador até a âncora não acontece.
   useEffect(() => {
     if (followedReady && hash === '#acompanhando') {
       requestAnimationFrame(() => followedRef.current?.scrollIntoView({ block: 'start' }))
@@ -123,17 +149,21 @@ export function FavoritesPage() {
         </p>
       </header>
 
-      {!hasFavorites && !hasFollowed ? (
-        <p className="status">
-          <Link to="/">Voltar pra listagem</Link>
-        </p>
-      ) : null}
-
       {hasFavorites && (
         <>
           <div className="compare-grid">
             {items.map((item) => (
               <div key={`${item.merchantSlug}-${item.slug}`} className="compare-card">
+                {/* mesmo coração das listagens: cheio = favorito; clicar desfavorita e tira daqui */}
+                <button
+                  type="button"
+                  className="product-card__favorite product-card__favorite--active compare-card__fav"
+                  onClick={() => remove(item.merchantSlug, item.slug)}
+                  aria-label={`Remover ${item.productName} dos favoritos`}
+                  aria-pressed="true"
+                >
+                  <Heart size={18} fill="currentColor" aria-hidden="true" />
+                </button>
                 <button
                   className="compare-card__remove"
                   onClick={() => remove(item.merchantSlug, item.slug)}
@@ -164,57 +194,38 @@ export function FavoritesPage() {
         </>
       )}
 
-      {hasFollowed && (
-        <section id="acompanhando" ref={followedRef} className="followed-section" aria-labelledby="acompanhando-titulo">
-          <h2 id="acompanhando-titulo">Acompanhando</h2>
-          <p className="followed-section__intro">
-            Produtos que você abriu nos últimos 30 dias. Lembramos deles aqui no site de tempos em tempos, e na hora se o
-            preço baixar. Sai da lista quando você vai à loja ou remove (e volta se você abrir o produto de novo); pra
-            guardar de vez, toque no coração. Fica neste aparelho; só se você ligar os avisos com o site fechado uma
-            cópia da lista vai pro nosso servidor, pra poder avisar.
-          </p>
-          <PushToggle />
-          <div className="compare-grid">
-            {followed.items.map((item) => {
-              const change = priceChange(item)
-              return (
-                <div
-                  key={`${item.merchantSlug}-${item.slug}`}
-                  className={`compare-card${change?.kind === 'down' ? ' compare-card--dropped' : ''}`}
-                >
-                  <button
-                    className="compare-card__remove"
-                    onClick={() => followed.remove(item.merchantSlug, item.slug)}
-                    aria-label={`Parar de acompanhar ${item.productName}`}
+      {/* Sempre visível (inclusive vazia): apresenta o recurso a quem ainda não abriu nenhum produto. */}
+      <section
+        id="acompanhando"
+        ref={followedRef}
+        className={`followed-section${hasFavorites ? '' : ' followed-section--first'}`}
+        aria-labelledby="acompanhando-titulo"
+      >
+        <h2 id="acompanhando-titulo">Seus produtos em acompanhamento</h2>
+        <p className="followed-section__lead">
+          Gostou de um produto? É só abrir! Ele entra automaticamente nesta lista e nós acompanhamos o preço para você.
+        </p>
+        <p className="followed-section__intro">
+          De tempos em tempos, lembramos você desses produtos. Se o preço baixar, avisamos para você aproveitar a
+          oportunidade!
+        </p>
+
+        <PushStatusPanel />
+
+        {hasFollowed ? (
+          <>
+            <div className="compare-grid">
+              {followed.items.map((item) => {
+                const change = priceChange(item)
+                return (
+                  <div
+                    key={`${item.merchantSlug}-${item.slug}`}
+                    className={`compare-card${change?.kind === 'down' ? ' compare-card--dropped' : ''}`}
                   >
-                    ×
-                  </button>
-                  <img src={item.awImageUrl} alt={item.productName} loading="lazy" />
-                  <span className="product-card__merchant">{item.merchantDisplayName}</span>
-                  <h3>{item.productName}</h3>
-                  <div className="compare-card__price">{formatPrice(item.price, item.currency)}</div>
-                  <div className="followed-price">
-                    {change?.kind === 'down' ? (
-                      <span className="followed-price__down">
-                        <TrendingDown size={14} aria-hidden="true" /> {change.percent}% menor que quando você viu (
-                        {formatPrice(item.viewedPrice, item.currency)})
-                      </span>
-                    ) : change?.kind === 'up' ? (
-                      <span className="followed-price__up">
-                        <TrendingUp size={14} aria-hidden="true" /> subiu {change.percent}% desde que você viu (
-                        {formatPrice(item.viewedPrice, item.currency)})
-                      </span>
-                    ) : (
-                      <span>Mesmo preço de quando você viu</span>
-                    )}
-                  </div>
-                  <div className="followed-card__actions">
-                    <Link className="cta-button" to={`/${item.merchantSlug}/${item.slug}/`}>
-                      Ver detalhes
-                    </Link>
+                    {/* mesmo coração das listagens: favoritar passa o produto pros Favoritos (e ele sai daqui) */}
                     <button
                       type="button"
-                      className="followed-card__favorite"
+                      className="product-card__favorite compare-card__fav"
                       onClick={() =>
                         toggle({
                           merchantSlug: item.merchantSlug,
@@ -226,19 +237,134 @@ export function FavoritesPage() {
                           currency: item.currency,
                         })
                       }
+                      aria-label={`Favoritar ${item.productName}`}
+                      aria-pressed="false"
                     >
-                      <Heart size={16} aria-hidden="true" /> Favoritar
+                      <Heart size={18} fill="none" aria-hidden="true" />
                     </button>
+                    <button
+                      className="compare-card__remove"
+                      onClick={() => followed.remove(item.merchantSlug, item.slug)}
+                      aria-label={`Parar de acompanhar ${item.productName}`}
+                    >
+                      ×
+                    </button>
+                    <img src={item.awImageUrl} alt={item.productName} loading="lazy" />
+                    <span className="product-card__merchant">{item.merchantDisplayName}</span>
+                    <h3>{item.productName}</h3>
+                    <div className="compare-card__price">{formatPrice(item.price, item.currency)}</div>
+                    <div className="followed-price">
+                      {change?.kind === 'down' ? (
+                        <span className="followed-price__down">
+                          <TrendingDown size={14} aria-hidden="true" /> {change.percent}% menor que quando você viu (
+                          {formatPrice(item.viewedPrice, item.currency)})
+                        </span>
+                      ) : change?.kind === 'up' ? (
+                        <span className="followed-price__up">
+                          <TrendingUp size={14} aria-hidden="true" /> subiu {change.percent}% desde que você viu (
+                          {formatPrice(item.viewedPrice, item.currency)})
+                        </span>
+                      ) : (
+                        <span>Mesmo preço de quando você viu</span>
+                      )}
+                    </div>
+                    <div className="followed-card__actions">
+                      <Link className="cta-button" to={`/${item.merchantSlug}/${item.slug}/`}>
+                        Ver detalhes
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
+            <div className="load-more">
+              <button onClick={followed.clear}>Limpar lista</button>
+            </div>
+          </>
+        ) : (
+          followedReady && (
+            <p className="followed-section__empty">
+              Ainda não tem nada aqui. <Link to="/">Abra qualquer produto</Link> e ele aparece nesta lista, com o preço
+              acompanhado.
+            </p>
+          )
+        )}
+
+        {/* fechado por padrão (ocupa pouco no celular); <details> abre/fecha sem JS e é acessível */}
+        <details className="followed-how">
+          <summary className="followed-how__summary">
+            <span>Como funciona?</span>
+            <ChevronDown size={20} aria-hidden="true" className="followed-how__chevron" />
+          </summary>
+          <ul className="followed-how__list">
+            <li>
+              <strong>Automático:</strong> produtos que você abriu nos últimos 30 dias aparecem aqui.
+            </li>
+            <li>
+              <strong>Lembretes:</strong> voltamos a mostrar seus produtos para você não esquecer deles.
+            </li>
+            <li>
+              <strong>Alerta de preço:</strong> ative os avisos para saber quando houver uma queda, mesmo com o site
+              fechado.
+            </li>
+            <li>
+              <strong>Lista temporária:</strong> ao visitar a loja ou remover um produto, ele sai daqui. Se abrir
+              novamente, volta para a lista.
+            </li>
+            <li>
+              <strong>Favoritos:</strong> quer guardar um produto por mais tempo? Toque no coração!
+            </li>
+          </ul>
+
+          <div className="followed-compare">
+            <table>
+              <caption>Acompanhamento ou Favoritos?</caption>
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col">Acompanhamento</th>
+                  <th scope="col">
+                    <Heart size={14} aria-hidden="true" /> Favoritos
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Como entra</th>
+                  <td>Automático</td>
+                  <td>Manual</td>
+                </tr>
+                <tr>
+                  <th scope="row">O quê</th>
+                  <td>Produtos visitados</td>
+                  <td>Produtos escolhidos</td>
+                </tr>
+                <tr>
+                  <th scope="row">Por quanto tempo</th>
+                  <td>Últimos 30 dias</td>
+                  <td>Guardados por mais tempo</td>
+                </tr>
+                <tr>
+                  <th scope="row">Pra quê</th>
+                  <td>Lembretes e alertas</td>
+                  <td>Lista pessoal</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <div className="load-more">
-            <button onClick={followed.clear}>Limpar lista</button>
-          </div>
-        </section>
-      )}
+
+          <p className="followed-how__privacy">
+            Seus acompanhamentos ficam salvos neste aparelho. Ao ativar os avisos com o site fechado, uma cópia da lista é
+            enviada ao nosso servidor, identificada por este aparelho, para que possamos enviar as notificações.
+          </p>
+        </details>
+
+        <p className="followed-tagline">
+          <span>Você abre. Nós acompanhamos.</span>
+          <span>O preço baixa. Nós avisamos.</span>
+          <small>Compare Ofertas — compre na hora certa.</small>
+        </p>
+      </section>
     </div>
   )
 }
