@@ -431,6 +431,25 @@ function inlineJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c')
 }
 
+// Página leve de variação de produto (ver o laço das páginas de produto): mesmo
+// formato das de endereço antigo em generate-redirects.mjs.
+function variantRedirectHtml(target) {
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Redirecionando... | Compare Ofertas</title>
+<link rel="canonical" href="${target}" />
+<meta http-equiv="refresh" content="0; url=${target}" />
+<script>location.replace(${JSON.stringify(target)});</script>
+</head>
+<body>
+<p><a href="${target}">Ver o produto</a></p>
+</body>
+</html>
+`
+}
+
 async function renderPage({ template, renderRoute, routePath, initialData, head }) {
   // A URL real no navegador sempre tem barra final (arquivo .../index.html
   // servido no diretório) — o location do StaticRouter no SSR e a chave do
@@ -586,12 +605,38 @@ async function main() {
   if (process.env.DEBUG_ONLY_FILE) productFiles = productFiles.filter((f) => f.includes(process.env.DEBUG_ONLY_FILE))
   else if (debugLimit) productFiles = productFiles.slice(0, debugLimit)
   let productPageCount = 0
+  // Variação de tamanho/cor (canonicalSlug != o próprio slug, ver fetch-feeds.mjs)
+  // vira uma página de redirecionamento de ~0,5 KB pra página do representante, em
+  // vez de uma página completa de ~27 KB com o mesmo conteúdo. Nada no site linka
+  // pra variação (listagens, busca e quedas só usam o representante); ela só serve
+  // pra link antigo, compartilhado ou indexado, e esse cai na principal. Eram
+  // 59.533 das 146.436 páginas de produto em 09/12/2026. O JSON de cada variação
+  // (data/products) continua existindo pra favoritos, comparador e lista de
+  // presentes. Só quando o representante TEM página; senão a variação segue
+  // completa, pra não quebrar o link. VARIANT_PAGES=full volta ao comportamento antigo.
+  const pagedRepresentatives = new Set(index.filter((e) => e.eligibleForStaticPage).map((e) => `${e.merchantSlug}/${e.slug}`))
+  const variantPagesAsRedirect = process.env.VARIANT_PAGES !== 'full'
+  let variantRedirectCount = 0
   for (const file of productFiles) {
     const product = JSON.parse(await readFile(file, 'utf-8'))
     if (!product.eligibleForStaticPage) continue
-    product.similar = enrichSimilar(product.similar)
 
     const routePath = `/${product.merchantSlug}/${product.slug}`
+    if (
+      variantPagesAsRedirect &&
+      product.canonicalSlug &&
+      product.canonicalSlug !== product.slug &&
+      pagedRepresentatives.has(`${product.merchantSlug}/${product.canonicalSlug}`)
+    ) {
+      const target = `${SITE_URL}/${product.merchantSlug}/${product.canonicalSlug}/`
+      const outDir = path.join(DIST_DIR, product.merchantSlug, product.slug)
+      await mkdir(outDir, { recursive: true })
+      await writeFile(path.join(outDir, 'index.html'), variantRedirectHtml(target))
+      variantRedirectCount++
+      continue
+    }
+    product.similar = enrichSimilar(product.similar)
+
     // Variação de tamanho/cor do mesmo modelo (canonicalSlug != o próprio
     // slug, ver fetch-feeds.mjs): a página continua existindo normalmente
     // (link direto, comparador, histórico de preço), só o <link
@@ -1058,7 +1103,7 @@ async function main() {
   await writeFile(path.join(DIST_DIR, '404.html'), template)
 
   console.log(
-    `Pré-renderização concluída: ${productPageCount} páginas de produto, ${byVertical.size} verticais, ${byMerchant.size} lojas, ${byCategory.size} categorias (${generatedUrls.length} URLs no total).`
+    `Pré-renderização concluída: ${productPageCount} páginas de produto (+ ${variantRedirectCount} variações como redirecionamento), ${byVertical.size} verticais, ${byMerchant.size} lojas, ${byCategory.size} categorias (${generatedUrls.length} URLs no total).`
   )
 }
 
