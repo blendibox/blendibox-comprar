@@ -10,7 +10,7 @@ import { PUSH_HELP } from '../lib/push'
 
 // Liga/desliga os avisos da lista "Acompanhando" com o site fechado (Web Push).
 function PushToggle() {
-  const { pushStatus, enablePush, disablePush } = useFollowed()
+  const { pushStatus, enablePush, disablePush, openPushGuide } = useFollowed()
   const [busy, setBusy] = useState(false)
   const [hint, setHint] = useState<string | null>(null)
   const run = async (action: () => Promise<unknown>) => {
@@ -34,7 +34,10 @@ function PushToggle() {
   if (pushStatus === 'denied') {
     return (
       <p className="push-toggle push-toggle--tip">
-        <BellOff size={15} aria-hidden="true" /> {PUSH_HELP.denied}
+        <BellOff size={15} aria-hidden="true" /> {PUSH_HELP.denied}{' '}
+        <button type="button" className="push-bell__how" onClick={() => openPushGuide('blocked')}>
+          Mostrar como liberar
+        </button>
       </p>
     )
   }

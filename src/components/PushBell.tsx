@@ -45,7 +45,7 @@ function Confetti() {
 // servidor, que não sabe se o navegador aceita notificações: assim o sininho
 // aparece depois de carregar sem empurrar o resto da página (CLS).
 export function PushBell() {
-  const { pushStatus, pushChecked, enablePush } = useFollowed()
+  const { pushStatus, pushChecked, enablePush, openPushGuide } = useFollowed()
   const [burst, setBurst] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -67,7 +67,10 @@ export function PushBell() {
   } else if (pushStatus === 'denied') {
     content = (
       <p className="push-bell__message push-bell__message--blocked">
-        <BellOff size={14} aria-hidden="true" /> {PUSH_HELP.denied}
+        <BellOff size={14} aria-hidden="true" /> {PUSH_HELP.denied}{' '}
+        <button type="button" className="push-bell__how" onClick={() => openPushGuide('blocked')}>
+          Mostrar como liberar
+        </button>
       </p>
     )
   } else if (pushStatus === 'on') {

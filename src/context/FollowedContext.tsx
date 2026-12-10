@@ -83,6 +83,11 @@ interface FollowedContextValue {
   /** liga as notificações; chamar direto no clique (pede permissão ao navegador) */
   enablePush: () => Promise<PushStatus>
   disablePush: () => Promise<PushStatus>
+  /** orientação com flecha pro "Permitir" do navegador (PushPermissionGuide) */
+  pushGuide: PushGuideKind | null
+  /** abre a orientação e fica de olho na permissão (liga sozinho quando permitir) */
+  openPushGuide: (kind: PushGuideKind) => void
+  closePushGuide: () => void
 }
 
 function toPushItem(i: FollowedItem): PushItem {
@@ -182,6 +187,9 @@ export function nextReminder(item: FollowedItem, now: number): { step: number; n
   return { step: REMINDER_OFFSETS_MS.length, nextAt: null }
 }
 
+/** asking: o navegador está pedindo (ou o pedido virou o sininho da barra); blocked: já bloqueado */
+export type PushGuideKind = 'asking' | 'blocked'
+
 const FollowedContext = createContext<FollowedContextValue | null>(null)
 
 export function FollowedProvider({ children }: { children: ReactNode }) {
@@ -264,6 +272,9 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
   // o requestPermission já voltou "default". Então, depois de um pedido sem
   // resposta, fica de olho na permissão por 3 min: virou "Permitir", termina a
   // inscrição sozinho (com permissão dada, inscrever não precisa de clique).
+  // Vale também pra quem já estava bloqueado: liga a chave "Notificações" no
+  // ícone ao lado do endereço e o site termina sozinho.
+  const [pushGuide, setPushGuide] = useState<PushGuideKind | null>(null)
   const watchingRef = useRef(false)
   const watchPermission = useCallback(() => {
     if (watchingRef.current || !navigator.permissions?.query) return
@@ -271,17 +282,24 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
     navigator.permissions
       .query({ name: 'notifications' as PermissionName })
       .then((permission) => {
-        const stop = window.setTimeout(() => {
+        const stop = () => {
           permission.onchange = null
+          window.clearTimeout(timer)
           watchingRef.current = false
-        }, 3 * 60 * 1000)
+        }
+        const timer = window.setTimeout(stop, 3 * 60 * 1000)
         permission.onchange = () => {
-          if (permission.state === 'prompt') return
-          permission.onchange = null
-          window.clearTimeout(stop)
-          watchingRef.current = false
-          if (permission.state === 'granted') void finishEnable()
-          else setPushStatus('denied')
+          // "Redefinir permissão": volta a poder perguntar; o sininho reaparece
+          if (permission.state === 'prompt') return setPushStatus('default')
+          stop()
+          if (permission.state === 'granted') {
+            void finishEnable().then((status) => {
+              if (status === 'on') setPushGuide(null)
+            })
+          } else {
+            setPushStatus('denied')
+            setPushGuide('blocked')
+          }
         }
       })
       .catch(() => {
@@ -289,11 +307,27 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
       })
   }, [finishEnable])
 
+  const openPushGuide = useCallback(
+    (kind: PushGuideKind) => {
+      setPushGuide(kind)
+      watchPermission()
+    },
+    [watchPermission]
+  )
+  const closePushGuide = useCallback(() => setPushGuide(null), [])
+
   const enablePush = useCallback(async () => {
+    // Orientação aberta já no clique: a janela (ou o sininho) do navegador
+    // aparece junto. O pedido de permissão em si sai dentro de finishEnable,
+    // ainda no mesmo clique.
+    setPushGuide('asking')
     const status = await finishEnable()
-    if (status === 'default') watchPermission()
+    if (status === 'on') setPushGuide(null)
+    else if (status === 'default') watchPermission()
+    else if (status === 'denied') openPushGuide('blocked')
+    else setPushGuide(null)
     return status
-  }, [finishEnable, watchPermission])
+  }, [finishEnable, watchPermission, openPushGuide])
 
   const disablePush = useCallback(async () => {
     const status = await turnPushOff()
@@ -466,7 +500,7 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
 
   return (
     <FollowedContext.Provider
-      value={{ items, ready, due, remember, remove, clear, snooze, refresh, pushStatus, pushChecked, enablePush, disablePush }}
+      value={{ items, ready, due, remember, remove, clear, snooze, refresh, pushStatus, pushChecked, enablePush, disablePush, pushGuide, openPushGuide, closePushGuide }}
     >
       {children}
     </FollowedContext.Provider>

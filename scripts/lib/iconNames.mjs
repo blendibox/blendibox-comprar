@@ -11,6 +11,7 @@ export const ICON_NAMES = [
   'BadgeCheck',
   'Bell',
   'BellOff',
+  'Settings2',
   'BookOpen',
   'Cake',
   'CalendarDays',

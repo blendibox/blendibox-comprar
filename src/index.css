@@ -2907,6 +2907,169 @@ button.push-bell:disabled {
   }
 }
 
+.push-bell__how {
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Orientação pro "Permitir" (PushPermissionGuide): véu leve, flecha pra
+   região do ícone à esquerda do endereço e o passo a passo. Fecha clicando no
+   véu, no × ou com Esc; some sozinha quando os avisos ligam. */
+.push-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.push-guide__veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.push-guide__arrow {
+  position: absolute;
+  top: 6px;
+  /* ponta perto de x≈130px: o ícone de controles do site no Chrome fica logo
+     depois dos botões voltar/avançar/recarregar */
+  left: 122px;
+  width: 120px;
+  height: 150px;
+  overflow: visible;
+}
+
+.push-guide__arrow path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
+
+.push-guide__card {
+  position: absolute;
+  top: 160px;
+  left: 150px;
+  width: min(380px, calc(100vw - 40px));
+  padding: 20px 22px 16px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--color-text);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+}
+
+.push-guide--mobile .push-guide__card,
+.push-guide--safari .push-guide__card {
+  top: auto;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: auto;
+}
+
+.push-guide--safari .push-guide__card {
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  top: 120px;
+  width: min(420px, calc(100vw - 40px));
+  transform: translateX(-50%);
+}
+
+.push-guide__close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  border: none;
+  background: none;
+  color: #6b7280;
+  font-size: 22px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.push-guide__title {
+  margin: 0 24px 10px 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-navy);
+  text-wrap: balance;
+}
+
+.push-guide__steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.push-guide__step {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* imitação do ícone de controles do site do Chrome, pra pessoa reconhecer */
+.push-guide__chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: #e8eaed;
+  color: #3c4043;
+  vertical-align: middle;
+}
+
+.push-guide__auto {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-green);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .push-guide__veil,
+  .push-guide__card {
+    animation: push-guide-in 0.2s ease-out;
+  }
+
+  .push-guide__arrow {
+    animation: push-guide-nudge 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes push-guide-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes push-guide-nudge {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-6px, -8px);
+  }
+}
+
 /* Oferta das notificações dentro do lembrete (FollowedReminder) */
 .followed-reminder__push {
   margin-top: 8px;

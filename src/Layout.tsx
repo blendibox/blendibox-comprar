@@ -12,6 +12,7 @@ import { ComparatorProvider } from './context/ComparatorContext'
 import { FavoritesProvider } from './context/FavoritesContext'
 import { FollowedProvider } from './context/FollowedContext'
 import { FollowedReminder } from './components/FollowedReminder'
+import { PushPermissionGuide } from './components/PushPermissionGuide'
 import { usePinterestOutboundClicks } from './hooks/usePinterestEvent'
 
 export function Layout() {
@@ -54,6 +55,7 @@ export function Layout() {
         {!onRegistry && <CouponWheelButton suppressExitIntent={onProductPage} />}
         {/* na página de Favoritos a lista já aparece inteira */}
         {!pathname.startsWith('/favoritos') && <FollowedReminder />}
+        <PushPermissionGuide />
         </FollowedProvider>
       </FavoritesProvider>
     </ComparatorProvider>
