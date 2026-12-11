@@ -322,6 +322,7 @@ const MERCHANT_DEFAULT = {
   ecoflame: 4299, // Móveis > Móveis para exteriores
   sofanacaixa: 460, // Móveis > Sofás (lounge e conjuntos sem a palavra "sofá" no título)
   technos: 201, // relógios (inclui os "Kit Technos" e o contador de tempo)
+  eurorelogios: 201, // relógios e "Kit Euro" (relógio + pulseira/colar)
   lego: 1254, // brinquedos de montar
   blendibox: 3032, // bolsas (necessaires, chaveiros e transversais pegam as regras acima)
   kippling: 5181, // malas e bolsas (estojo, sacola... sem a palavra "bolsa" no título)

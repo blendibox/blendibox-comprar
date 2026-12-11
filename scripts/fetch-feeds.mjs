@@ -20,6 +20,7 @@ import { fetchBlendiboxRows } from './lib/blendibox.mjs'
 import { loadPriceDrop } from './lib/price-drop.mjs'
 import { convertGoogleRows } from './lib/google-feed.mjs'
 import { tidyFashionTitle, productPageGroup } from './lib/fashionTitle.mjs'
+import { cutRepeatedTitle } from './lib/repeatedTitle.mjs'
 import {
   upsizeProductServeImage,
   pickRealImage,
@@ -359,7 +360,11 @@ function categoryFromTitle(product, merchant) {
   return compiled.find((rule) => rule.re.test(product.productName || ''))?.slug ?? null
 }
 
+// `categorySlug` no merchants.config.json: loja de um tipo só cuja categoria
+// do feed não bate com a do site (a Euro Relógios manda "Relógio", e a página
+// que já existe é /joias/categoria/relogios). Vale pra loja inteira.
 function buildCategorySlug(product, merchant) {
+  if (merchant?.categorySlug) return merchant.categorySlug
   const raw = product.merchantCategory || product.categoryName
   if (!raw) return categoryFromTitle(product, merchant) || 'geral'
   const segments = raw.split('>').map((s) => s.trim()).filter(Boolean)
@@ -606,6 +611,7 @@ async function main() {
     // os tamanhos se agrupam pela página do produto na loja (a regra pelo nome
     // não reconhece "34/XPP"). Ver scripts/lib/fashionTitle.mjs.
     if (merchant.tidyTitles) mapped.productName = tidyFashionTitle(mapped.productName)
+    if (merchant.cutRepeatedTitle) mapped.productName = cutRepeatedTitle(mapped.productName)
     if (merchant.groupByLink && mapped.merchantDeepLink) mapped.variantGroup = productPageGroup(mapped.merchantDeepLink) || undefined
     if (merchant.titleBlacklistEnabled && hasBlacklistedWord(mapped.productName)) {
       skippedBlacklistedTitle++

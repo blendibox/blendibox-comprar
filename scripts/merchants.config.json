@@ -30,6 +30,7 @@
     "100451": { "slug": "montecarlo-joias", "displayName": "Monte Carlo Jóias BR", "vertical": "joias", "active": false, "verifyImages": true },
     "106747": { "slug": "aliancas-imperiais", "displayName": "Alianças Imperiais BR", "vertical": "joias", "active": true },
     "28161": { "slug": "technos", "displayName": "Technos BR", "vertical": "joias", "active": true, "categoryByTitle": [{ "pattern": "rel[óo]gio|smartwatch|^kit technos|contador de tempo", "slug": "relogios" }] },
+    "28167": { "slug": "eurorelogios", "displayName": "Euro Relógios BR", "vertical": "joias", "active": true, "categorySlug": "relogios", "cutRepeatedTitle": true },
     "17772": { "slug": "brastemp", "displayName": "Brastemp BR", "vertical": "casa", "active": true },
     "17639": { "slug": "consul", "displayName": "Consul BR", "vertical": "casa", "active": true },
     "17858": { "slug": "electrolux", "displayName": "Electrolux BR", "vertical": "casa", "active": true },
