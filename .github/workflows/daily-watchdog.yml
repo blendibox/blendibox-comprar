@@ -1,0 +1,52 @@
+name: Conferir rotina diária
+
+# Reserva da rotina diária (deploy.yml). Quem dispara a rotina todo dia às
+# 02:15 de Brasília é o Worker da Cloudflare (worker/newsletter-worker.js).
+# Se o disparo falhar (token do GitHub vencido, Worker fora do ar), esta
+# conferência — que roda no horário atrasado de sempre do GitHub — não acha
+# nenhuma rotina nas últimas 26 h, dispara uma agora e avisa por e-mail.
+# Fica num arquivo separado de propósito: o deploy.yml cancela a execução em
+# andamento quando outra começa (concurrency "pages"), e uma conferência que
+# não precisasse fazer nada cancelaria uma publicação à toa.
+
+on:
+  schedule:
+    - cron: '41 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar a rotina diária se o Worker não disparou
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+        run: |
+          since=$(date -u -d '26 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          recent=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --event workflow_dispatch --limit 20 \
+            --json createdAt --jq "[.[] | select(.createdAt >= \"$since\")] | length")
+          echo "Rotinas disparadas desde $since: $recent"
+          if [ "$recent" != "0" ]; then exit 0; fi
+
+          gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main
+          echo "::warning::O Worker não disparou a rotina diária nas últimas 26 h. Disparada agora pela reserva."
+
+          if [ -z "$RESEND_API_KEY" ] || [ -z "$ALERT_EMAIL" ]; then exit 0; fi
+          text="A rotina diária do site (feed, vídeo, Telegram e publicação) não foi disparada pelo Worker da Cloudflare nas últimas 26 horas.
+
+          A reserva do GitHub disparou a rotina agora, então o site e o vídeo saem hoje, só que fora do horário das 02:15.
+
+          Causa mais provável: o token do GitHub guardado no Worker venceu ou foi apagado. Para renovar, crie um token fine-grained só do repositório blendibox-comprar, com a permissão Actions em leitura e escrita, e rode na pasta worker:
+          npx wrangler secret put GITHUB_DISPATCH_TOKEN
+
+          — Compare Ofertas (aviso automático)"
+          jq -n --arg to "$ALERT_EMAIL" --arg text "$text" \
+            '{from: "Compare Ofertas <ofertas@blendibox.com.br>", to: $to, subject: "⚠️ Rotina diária não disparou às 02:15", text: $text}' \
+            | curl -sS -o /dev/null -w "Resend: HTTP %{http_code}\n" https://api.resend.com/emails \
+                -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" -d @- || true

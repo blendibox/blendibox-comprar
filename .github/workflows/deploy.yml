@@ -3,18 +3,13 @@ name: Atualizar feed e publicar
 on:
   push:
     branches: [main]
-  schedule:
-    # Todo dia às 06:00 UTC (03:00 horário de Brasília) — antes era só
-    # segunda-feira, mas o catálogo de livros da Amazon (PA-API) precisa
-    # atualizar no máximo a cada 24h por exigência do próprio termo de uso
-    # da Amazon Associates. Como o deploy sempre republica o dist/ inteiro,
-    # Awin e Grupo Boticário passam a ser rebuscados junto, todo dia também
-    # (efeito colateral aceito — sem custo conhecido até agora).
-    # 09:17 UTC = 06:17 em Brasília. Minuto "quebrado" de propósito: o GitHub
-    # atrasa (e às vezes descarta) agendamentos na virada da hora, e às 06:00
-    # UTC a diária vinha começando entre 12h e 19h30 UTC (dez/2026). Madrugada
-    # nos EUA = menos carga; vídeo e Telegram saem antes do expediente.
-    - cron: '17 9 * * *'
+  # Rotina diária (feed, vídeo, YouTube, Telegram, publicação): todo dia às
+  # 02:15 em Brasília (05:15 UTC). Quem dispara é o Worker da Cloudflare
+  # (worker/newsletter-worker.js, dispatchDailyDeploy), via workflow_dispatch:
+  # o "schedule" do GitHub começava com horas de atraso (marcado pra 06:17,
+  # rodou às 16:32 e às 23:36 em dez/2026). Reserva, se o Worker não disparar:
+  # .github/workflows/daily-watchdog.yml. Diária todo dia porque o catálogo de
+  # livros da Amazon (PA-API) precisa atualizar no máximo a cada 24 h.
   workflow_dispatch:
     inputs:
       skip_fetch:

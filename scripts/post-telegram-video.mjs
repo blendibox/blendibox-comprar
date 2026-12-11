@@ -54,6 +54,12 @@ async function main() {
   form.append('caption', caption)
   form.append('parse_mode', 'HTML')
   form.append('video', new Blob([videoBuffer], { type: 'video/mp4' }), 'daily-video.mp4')
+  // A rotina diária roda às 02:15 de Brasília: de madrugada o post entra no
+  // canal sem tocar no celular de quem segue (silencioso das 22h às 8h).
+  const hourBrasilia = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date())
+  )
+  if (hourBrasilia >= 22 || hourBrasilia < 8) form.append('disable_notification', 'true')
 
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendVideo`, { method: 'POST', body: form })
   const data = await res.json()

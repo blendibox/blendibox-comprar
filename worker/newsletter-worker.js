@@ -50,6 +50,36 @@ const TV_CRON = '30 9 * * *'
 // Lembretes da lista "Acompanhando" no aparelho (Web Push, ver push-worker.js):
 // de hora em hora, porque o primeiro lembrete é 1 h depois da visita.
 const PUSH_CRON = '15 * * * *'
+// Rotina diária do site (.github/workflows/deploy.yml: feed, vídeo, Telegram,
+// publicação). O agendamento do próprio GitHub começa com horas de atraso
+// (marcada pra 06:17, começou às 16:32 e às 23:36 em dez/2026), então quem
+// dispara é este Worker, na rodada de hora em hora das 05:15 UTC = 02:15 em
+// Brasília (sem horário de verão). Precisa do secret GITHUB_DISPATCH_TOKEN
+// (token fine-grained só deste repositório, permissão Actions: leitura e
+// escrita). Se o disparo falhar, .github/workflows/daily-watchdog.yml dispara
+// a rotina mais tarde e manda e-mail.
+const DEPLOY_DISPATCH_UTC_HOUR = 5
+const DEPLOY_WORKFLOW_URL =
+  'https://api.github.com/repos/blendibox/blendibox-comprar/actions/workflows/deploy.yml/dispatches'
+
+async function dispatchDailyDeploy(env) {
+  if (!env.GITHUB_DISPATCH_TOKEN) {
+    console.log('[deploy] sem GITHUB_DISPATCH_TOKEN, rotina diária não disparada')
+    return
+  }
+  const res = await fetch(DEPLOY_WORKFLOW_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'compare-ofertas-worker',
+    },
+    body: JSON.stringify({ ref: 'main' }),
+  })
+  if (res.status === 204) console.log('[deploy] rotina diária disparada')
+  else console.log(`[deploy] falha ao disparar a rotina diária: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`)
+}
 
 function corsHeaders(env, request) {
   const allowed = env.ALLOWED_ORIGIN || '*'
@@ -399,6 +429,15 @@ export default {
       ctx.waitUntil(refreshTvPrices(env))
     } else if (event.cron === PUSH_CRON) {
       // precisa vir antes do else: qualquer outro horário cai na newsletter semanal
+      // O disparo vai antes dos lembretes: os dois dividem o limite de 50
+      // sub-requisições da execução, e os lembretes usam até ~45.
+      // DEPLOY_DISPATCH_TEST_HOUR (var opcional, ex. "2026-12-11T15"): disparo
+      // único de teste naquela data e hora UTC; depois dela não faz nada.
+      const when = new Date(event.scheduledTime)
+      const testHour = env.DEPLOY_DISPATCH_TEST_HOUR
+      if (when.getUTCHours() === DEPLOY_DISPATCH_UTC_HOUR || (testHour && when.toISOString().startsWith(testHour))) {
+        ctx.waitUntil(dispatchDailyDeploy(env).catch((err) => console.log(`[deploy] erro: ${err}`)))
+      }
       ctx.waitUntil(runPushReminders(env))
     } else {
       ctx.waitUntil(sendWeeklyDigest(env))
