@@ -277,25 +277,15 @@ function resolveMerchant(merchantsConfig, merchantId, merchantName) {
   }
 }
 
-// O catálogo da Shopee é reselecionado do zero todo dia (top-N por
-// subcategoria, ver scripts/lib/shopee.mjs) — um produto que estava no top
-// ontem pode sair hoje mesmo sem nada de errado com ele, e sua URL vira 404
-// puro (confirmado no Search Console: maior fonte isolada de "não encontrado").
-// Mantém um redirect temporário (produto → hub do vertical) pelas primeiras
-// semanas depois da queda, tempo suficiente pro Google reprocessar a URL, sem
-// acumular pra sempre — expira sozinho e tem teto de tamanho, porque uma URL
-// antiga o bastante já não vale mais a pena rastrear.
+// Produtos da Shopee publicados nesta execução: scripts/lib/shopee.mjs lê a
+// lista na execução seguinte pra manter na vitrine quem já estava (histerese).
+// Até 11/12/2026 isto também gerava redirects dos produtos que saíam (pro hub
+// do vertical, 90 dias, teto de 10 mil): com 500–850 saindo por dia, a lista
+// vivia no teto e eram 10 mil arquivos a mais em todo deploy. Agora o link
+// antigo cai no 404.html, que mostra "Este produto não está mais disponível".
 const SHOPEE_KNOWN_PATHS_FILE = path.join(ROOT, 'data', 'shopee-known-paths.json')
-const SHOPEE_REDIRECTS_FILE = path.join(ROOT, 'data', 'shopee-redirects.json')
-// 90 dias (era 30): com a Shopee desativada em 17/09 não entra mais produto
-// novo na tabela, então ela só encolhe — e as visitas que ainda chegam pelas
-// URLs antigas (resultados já indexados no Google) preferem cair no hub do
-// vertical a um 404. Os ~10 mil stubs custam poucos MB no deploy.
-const SHOPEE_REDIRECT_RETENTION_DAYS = 90
-const SHOPEE_REDIRECT_MAX_ENTRIES = 10000
 
-async function updateShopeeRedirects(publishedProducts) {
-  const todayIso = new Date().toISOString().slice(0, 10)
+async function saveShopeeKnownPaths(publishedProducts) {
   const todayShopee = {}
   for (const p of publishedProducts) {
     if (p.merchantSlug !== 'shopee') continue
@@ -308,38 +298,11 @@ async function updateShopeeRedirects(publishedProducts) {
   } catch {
     // Primeira execução — sem histórico anterior pra comparar ainda.
   }
-
-  let redirects = []
-  try {
-    redirects = JSON.parse(await readFile(SHOPEE_REDIRECTS_FILE, 'utf-8'))
-  } catch {
-    // Primeira execução.
-  }
-
-  let newlyDropped = 0
-  for (const [p, target] of Object.entries(previousKnown)) {
-    if (!(p in todayShopee)) {
-      redirects.push({ path: p, target, droppedAt: todayIso })
-      newlyDropped++
-    }
-  }
-
-  // Produto que voltou a aparecer não precisa mais de redirect — a página
-  // real existe de novo, não faz sentido competir com ela.
-  redirects = redirects.filter((r) => !(r.path in todayShopee))
-
-  const cutoffMs = Date.now() - SHOPEE_REDIRECT_RETENTION_DAYS * 24 * 60 * 60 * 1000
-  redirects = redirects
-    .filter((r) => new Date(`${r.droppedAt}T00:00:00Z`).getTime() >= cutoffMs)
-    .sort((a, b) => (a.droppedAt < b.droppedAt ? 1 : -1))
-    .slice(0, SHOPEE_REDIRECT_MAX_ENTRIES)
+  const dropped = Object.keys(previousKnown).filter((p) => !(p in todayShopee)).length
 
   await writeFile(SHOPEE_KNOWN_PATHS_FILE, JSON.stringify(todayShopee))
-  await writeFile(SHOPEE_REDIRECTS_FILE, JSON.stringify(redirects))
-
   console.log(
-    `[shopee] ${Object.keys(todayShopee).length} produtos publicados hoje, ${newlyDropped} saíram desde a última execução, ` +
-      `${redirects.length} redirects ativos (retenção de ${SHOPEE_REDIRECT_RETENTION_DAYS} dias).`
+    `[shopee] ${Object.keys(todayShopee).length} produtos publicados hoje, ${dropped} saíram desde a última execução.`
   )
 }
 
@@ -482,7 +445,7 @@ async function main() {
   rawRows.push(...(await fetchAmazonRows()))
   // Shopee foi desativada em 2026-09-17: o catálogo (top-N por nota, de um feed
   // sem curtidas) virava sorteio e trocava todo dia — o teto de 10 mil
-  // redirects (updateShopeeRedirects, abaixo) ficava saturado e a maioria dos
+  // redirects (removidos em 11/12/2026) ficava saturado e a maioria dos
   // produtos que saíam virava 404. Reativada com curadoria nova (ver
   // scripts/lib/shopee.mjs): só lojas oficiais, caros e muito curtidos, ~500
   // itens, com histerese pra lista não oscilar. Sem SHOPEE_FEED_URL, ou com o
@@ -871,7 +834,7 @@ async function main() {
   await rm(PRODUCTS_DIR, { recursive: true, force: true })
   await mkdir(PRODUCTS_DIR, { recursive: true })
 
-  await updateShopeeRedirects(publishedProducts)
+  await saveShopeeKnownPaths(publishedProducts)
 
   await writeInBatches(publishedProducts, 500, async (product) => {
     // URL/arquivo fica plano em /{merchant}/{slug} (sem o vertical no path) pra

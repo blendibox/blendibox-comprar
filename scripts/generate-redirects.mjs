@@ -112,11 +112,15 @@ async function main() {
     const oldPath = `/${segments.join('/')}`
     const lastToken = slugify(oldProductSlug.split('-').pop())
     const candidateKey = `${merchantSlug}:${lastToken}`
-    let targetPath = idIndex.get(candidateKey)
-    let matched = true
+    const targetPath = idIndex.get(candidateKey)
+    // Sem o produto correspondente, não grava mais o redirect pra página da
+    // loja (eram ~38 mil arquivos, 5 meses depois da migração de jul/2026): o
+    // Google trata esse tipo como página que sumiu, e quem chega pelo link
+    // antigo cai no 404.html, que mostra "Este produto não está mais
+    // disponível" com destaques e quedas de preço (ProductNotFound).
     if (!targetPath) {
-      targetPath = `/${merchantSlug}`
-      matched = false
+      hubFallbacks++
+      continue
     }
 
     if (oldPath === targetPath) {
@@ -125,8 +129,7 @@ async function main() {
     }
 
     toWrite.push({ oldPath, targetPath })
-    if (matched) exactMatches++
-    else hubFallbacks++
+    exactMatches++
   }
 
   for (const { oldPath, targetPath } of toWrite) {
@@ -144,33 +147,10 @@ async function main() {
   }
 
   console.log(
-    `Redirects: ${exactMatches} com match exato, ${hubFallbacks} caindo no hub da loja, ` +
+    `Redirects: ${exactMatches} com match exato, ${hubFallbacks} sem produto correspondente (sem redirect, caem no 404), ` +
       `${alreadyCorrect} já corretos (sem redirect necessário), ${skipped} ignorados (loja inativa/dummy), ` +
       `${conflicts} evitados por já existir página real no path. ${toWrite.length - conflicts} arquivos de redirect gravados.`
   )
-
-  // Redirects temporários dos produtos que caíram do top-N diário da Shopee
-  // (ver updateShopeeRedirects em fetch-feeds.mjs) — lista curta e com
-  // expiração própria, gerada separado da migração de URL antiga acima.
-  const shopeeRedirectsPath = path.join(ROOT, 'data', 'shopee-redirects.json')
-  if (await fileExists(shopeeRedirectsPath)) {
-    const shopeeRedirects = JSON.parse(await readFile(shopeeRedirectsPath, 'utf-8'))
-    let written = 0
-    let shopeeConflicts = 0
-    for (const { path: oldPath, target: targetPath } of shopeeRedirects) {
-      const outDir = path.join(DIST_DIR, ...oldPath.split('/').filter(Boolean))
-      const outFile = path.join(outDir, 'index.html')
-      if (await fileExists(outFile)) {
-        // Produto voltou a existir de verdade nesse path — não sobrescreve.
-        shopeeConflicts++
-        continue
-      }
-      await mkdir(outDir, { recursive: true })
-      await writeFile(outFile, redirectHtml(`${SITE_URL}${targetPath}/`))
-      written++
-    }
-    console.log(`Redirects da Shopee: ${written} gravados, ${shopeeConflicts} evitados por já existir página real no path.`)
-  }
 }
 
 main().catch((err) => {
