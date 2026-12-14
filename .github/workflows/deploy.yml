@@ -60,6 +60,16 @@ jobs:
           key: catalogo-${{ github.run_id }}
           restore-keys: catalogo-
 
+      # Último catálogo bom das lojas lidas direto da VTEX (scripts/lib/vtex.mjs).
+      # Num passo separado: mudar os caminhos do cache acima invalidaria o
+      # catálogo já guardado.
+      - name: Cache das lojas VTEX
+        uses: actions/cache@v4
+        with:
+          path: .vtex-cache
+          key: vtex-${{ github.run_id }}
+          restore-keys: vtex-
+
       - name: Baixar feed e gerar JSON + build
         id: build
         env:

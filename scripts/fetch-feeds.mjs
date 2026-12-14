@@ -21,6 +21,7 @@ import { loadPriceDrop } from './lib/price-drop.mjs'
 import { convertGoogleRows } from './lib/google-feed.mjs'
 import { tidyFashionTitle, productPageGroup } from './lib/fashionTitle.mjs'
 import { cutRepeatedTitle } from './lib/repeatedTitle.mjs'
+import { fetchVtexRows } from './lib/vtex.mjs'
 import {
   upsizeProductServeImage,
   pickRealImage,
@@ -458,6 +459,9 @@ async function main() {
   // lido ao vivo das páginas da loja (ver scripts/lib/blendibox.mjs). Também
   // PRECISA vir antes do dedup. Loja fora do ar devolve [] e o build segue.
   rawRows.push(...(await fetchBlendiboxRows()))
+  // Lojas com feed da Awin parado, lidas direto da loja VTEX ("vtex" no
+  // merchants.config.json, ver scripts/lib/vtex.mjs). Também antes do dedup.
+  rawRows.push(...(await fetchVtexRows(merchantsConfig.merchants)))
   // Alguns merchants têm mais de um fid combinado na URL (ex: Eudora 67677 +
   // 116994, LG, Nike) e os catálogos quase sempre se completam — mas quando o
   // MESMO SKU (merchant_product_id) aparece nas duas feeds com dado diferente

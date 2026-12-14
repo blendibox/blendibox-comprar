@@ -65,3 +65,6 @@ src/legacy.generated.css
 
 # chave PRIVADA das notificações no aparelho (scripts/generate-push-keys.mjs); vai pro Worker com wrangler secret put
 worker/.push-private-key.json
+
+# ultimo catalogo bom das lojas lidas da VTEX (cache do GitHub Actions)
+.vtex-cache/

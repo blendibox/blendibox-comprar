@@ -31,6 +31,8 @@
     "106747": { "slug": "aliancas-imperiais", "displayName": "Alianças Imperiais BR", "vertical": "joias", "active": true },
     "28161": { "slug": "technos", "displayName": "Technos BR", "vertical": "joias", "active": true, "categoryByTitle": [{ "pattern": "rel[óo]gio|smartwatch|^kit technos|contador de tempo", "slug": "relogios" }] },
     "28167": { "slug": "eurorelogios", "displayName": "Euro Relógios BR", "vertical": "joias", "active": true, "categorySlug": "relogios", "cutRepeatedTitle": true },
+    "125142": { "slug": "swissmove", "displayName": "Swiss Move BR", "vertical": "moda", "active": true, "alwaysStaticPage": true, "vtex": { "host": "www.swissmove.com.br" } },
+    "85419": { "slug": "adcos", "displayName": "Adcos BR", "vertical": "beleza", "active": true, "vtex": { "host": "www.lojaadcos.com.br" } },
     "17772": { "slug": "brastemp", "displayName": "Brastemp BR", "vertical": "casa", "active": true },
     "17639": { "slug": "consul", "displayName": "Consul BR", "vertical": "casa", "active": true },
     "17858": { "slug": "electrolux", "displayName": "Electrolux BR", "vertical": "casa", "active": true },
