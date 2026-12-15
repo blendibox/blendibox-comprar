@@ -1,5 +1,5 @@
 // Loja própria da Blendibox (bolsas, Yampi) lida AO VIVO das páginas de produto
-// em loja.blendibox.com.br — fonte única do rodapé "Produtos Blendibox" e do
+// em www.blendibox.com.br — fonte única do rodapé "Produtos Blendibox" e do
 // merchant "Blendibox" dentro do Compare Ofertas (cada variação de cor vira um
 // produto).
 //
@@ -35,7 +35,7 @@ const SNAPSHOT_MAX_AGE_DAYS = 14
 // evita um commit diário de ~100KB sem mudança nenhuma.
 const SNAPSHOT_REFRESH_DAYS = 3
 
-const STORE_URL = 'https://loja.blendibox.com.br'
+const STORE_URL = 'https://www.blendibox.com.br'
 const SITEMAP_URL = `${STORE_URL}/products_sitemap.xml`
 const USER_AGENT = 'Mozilla/5.0 (compatible; CompareOfertasBot/1.0; +https://comprar.blendibox.com.br)'
 const MERCHANT_ID = 'blendibox'

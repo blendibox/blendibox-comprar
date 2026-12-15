@@ -44,7 +44,7 @@ export function BlendiboxCarousel() {
         <h3>Produtos Blendibox</h3>
         <a
           className="blendibox-carousel__all"
-          href="https://loja.blendibox.com.br/"
+          href="https://www.blendibox.com.br/"
           target="_blank"
           rel="noopener noreferrer"
         >
