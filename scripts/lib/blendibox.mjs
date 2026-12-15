@@ -37,6 +37,11 @@ const SNAPSHOT_REFRESH_DAYS = 3
 
 const STORE_URL = 'https://www.blendibox.com.br'
 const SITEMAP_URL = `${STORE_URL}/products_sitemap.xml`
+// XML Google Shopping da Yampi, só como LISTA de endereços quando o sitemap não
+// responde (em 15/12/2026 o do www redireciona pra home). O preço e o estoque
+// continuam vindo da página de cada produto, porque o XML atrasa (ver o começo
+// deste arquivo). Feed público da loja, o mesmo que o Google Merchant lê.
+const FEED_URL = 'https://s3.amazonaws.com/images.yampi.me/xml/5ad01bc0-b9e8-11ef-a5ab-4fac252c0534.xml'
 const USER_AGENT = 'Mozilla/5.0 (compatible; CompareOfertasBot/1.0; +https://comprar.blendibox.com.br)'
 const MERCHANT_ID = 'blendibox'
 const MERCHANT_NAME = 'Blendibox'
@@ -94,6 +99,18 @@ async function fetchPage(url) {
     }
   }
   throw lastError
+}
+
+// Endereços dos produtos no XML da Yampi: um <item> por variação, então vários
+// apontam pro mesmo produto (o <link> do cabeçalho do canal não termina em /p).
+async function discoverUrlsFromFeed() {
+  const feed = await fetchPage(FEED_URL)
+  if (feed.status !== 200) throw new Error(describeResponse(feed))
+  const urls = [...feed.body.matchAll(/<link>([^<]+)<\/link>/g)]
+    .map((m) => m[1].trim().replace(/&amp;/g, '&'))
+    .filter((u) => u.startsWith(`${STORE_URL}/`) && u.endsWith('/p'))
+  if (!urls.length) throw new Error(`HTTP 200, mas sem nenhum endereço de produto da loja`)
+  return [...new Set(urls)]
 }
 
 // Lê o array JSON que começa em html[startIdx] === '[' (respeitando strings e
@@ -278,6 +295,15 @@ export async function fetchBlendiboxStore() {
     }
   } catch (err) {
     sitemapProblem = err.message
+  }
+  if (sitemapProblem) {
+    try {
+      urls = await discoverUrlsFromFeed()
+      console.log(`[blendibox] sitemap da loja indisponível (${sitemapProblem}) — lista de ${urls.length} produtos vinda do XML da Yampi; cada página é lida ao vivo.`)
+      sitemapProblem = null
+    } catch (err) {
+      sitemapProblem = `${sitemapProblem}; XML da Yampi também falhou (${err.message})`
+    }
   }
   if (sitemapProblem) {
     if (!usable) {
