@@ -240,56 +240,60 @@ export function ProductPage() {
                 fetchpriority="high"
               />
             </a>
-            <span className="product-detail__merchant-badge">
-              <BadgeCheck size={15} className="product-detail__merchant-badge-check" aria-hidden="true" />
-              {product.merchantDisplayName}
-            </span>
-            <div className="product-detail__image-actions">
-              <button
-                type="button"
-                className={`product-detail__favorite-icon${favorited ? ' product-detail__favorite-icon--active' : ''}`}
-                aria-label={favorited ? `Remover ${product.productName} dos favoritos` : `Favoritar ${product.productName}`}
-                aria-pressed={favorited}
-                onClick={() =>
-                  toggleFavorite({
-                    merchantSlug: product.merchantSlug,
-                    slug: product.slug,
-                    productName: product.productName,
-                    merchantDisplayName: product.merchantDisplayName,
-                    awImageUrl: product.awImageUrl,
-                    searchPrice: product.searchPrice,
-                    currency: product.currency,
-                  })
-                }
-              >
-                <Heart size={20} fill={favorited ? 'currentColor' : 'none'} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`product-detail__compare-icon${selected ? ' product-detail__compare-icon--active' : ''}`}
-                disabled={!selected && isFull}
-                onClick={() =>
-                  toggle({
-                    merchantSlug: product.merchantSlug,
-                    slug: product.slug,
-                    productName: product.productName,
-                    merchantDisplayName: product.merchantDisplayName,
-                    awImageUrl: product.awImageUrl,
-                    searchPrice: product.searchPrice,
-                    currency: product.currency,
-                  })
-                }
-              >
-                {selected ? (
-                  <>
-                    <Check size={16} strokeWidth={2.5} aria-hidden="true" /> Comparando
-                  </>
-                ) : (
-                  <>
-                    <Plus size={16} strokeWidth={2.5} aria-hidden="true" /> Comparar
-                  </>
-                )}
-              </button>
+            {/* Selo da loja e favoritar/comparar dividem uma faixa flex sobre a foto:
+                cada um absoluto se sobrepunha com nome de loja comprido ou letra grande. */}
+            <div className="product-detail__image-top">
+              <span className="product-detail__merchant-badge">
+                <BadgeCheck size={15} className="product-detail__merchant-badge-check" aria-hidden="true" />
+                {product.merchantDisplayName}
+              </span>
+              <div className="product-detail__image-actions">
+                <button
+                  type="button"
+                  className={`product-detail__favorite-icon${favorited ? ' product-detail__favorite-icon--active' : ''}`}
+                  aria-label={favorited ? `Remover ${product.productName} dos favoritos` : `Favoritar ${product.productName}`}
+                  aria-pressed={favorited}
+                  onClick={() =>
+                    toggleFavorite({
+                      merchantSlug: product.merchantSlug,
+                      slug: product.slug,
+                      productName: product.productName,
+                      merchantDisplayName: product.merchantDisplayName,
+                      awImageUrl: product.awImageUrl,
+                      searchPrice: product.searchPrice,
+                      currency: product.currency,
+                    })
+                  }
+                >
+                  <Heart size={20} fill={favorited ? 'currentColor' : 'none'} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className={`product-detail__compare-icon${selected ? ' product-detail__compare-icon--active' : ''}`}
+                  disabled={!selected && isFull}
+                  onClick={() =>
+                    toggle({
+                      merchantSlug: product.merchantSlug,
+                      slug: product.slug,
+                      productName: product.productName,
+                      merchantDisplayName: product.merchantDisplayName,
+                      awImageUrl: product.awImageUrl,
+                      searchPrice: product.searchPrice,
+                      currency: product.currency,
+                    })
+                  }
+                >
+                  {selected ? (
+                    <>
+                      <Check size={16} strokeWidth={2.5} aria-hidden="true" /> Comparando
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={16} strokeWidth={2.5} aria-hidden="true" /> Comparar
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
           {galleryImages.length > 1 && (

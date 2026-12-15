@@ -840,12 +840,21 @@ a {
     flex-wrap: wrap;
     padding: 10px 12px;
   }
+  /* min-width: 0 em .home-search__filters: sem isso a linha dos selects não
+     encolhe abaixo da largura natural deles e, com a fonte grande do sistema
+     (Android), estoura o cartão e alarga a página inteira. O flex-basis em "em"
+     faz os dois selects irem pra linhas separadas quando a letra é grande; com
+     letra normal continuam lado a lado. */
   .home-search__filters {
     flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
   }
   .home-search__select {
-    flex: 1;
+    flex: 1 1 9em;
+    width: 0;
     min-width: 0;
+    text-overflow: ellipsis;
   }
 }
 
@@ -1052,6 +1061,19 @@ a {
 
 .drops-toggle svg {
   color: var(--color-green);
+}
+
+/* Letra grande do sistema (Android): o chip sem quebra passava da tela e a
+   página ganhava rolagem lateral. No mobile ele pode quebrar em duas linhas;
+   com letra normal cabe em uma e fica igual. */
+@media (max-width: 620px) {
+  .drops-toggle {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.25;
+    border-radius: 18px;
+  }
 }
 
 .drops-toggle:hover {
@@ -1663,30 +1685,47 @@ a {
   border-radius: 8px;
 }
 
-.product-detail__merchant-badge {
+/* Selo da loja + favoritar/comparar sobre a foto, numa faixa flex (antes cada
+   um era absoluto e se sobrepunham com nome de loja comprido ou letra grande).
+   Quando não cabem na mesma linha, os botões descem pra linha de baixo, à direita. */
+.product-detail__image-top {
   position: absolute;
   top: 12px;
   left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none; /* a faixa vazia não pode bloquear o clique na foto */
+}
+
+.product-detail__image-top > * {
+  pointer-events: auto;
+}
+
+.product-detail__merchant-badge {
+  max-width: 100%;
   background: #fff;
   color: #333;
   font-size: 12px;
   font-weight: 700;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: 18px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 }
 
 .product-detail__merchant-badge-check {
   color: var(--color-green);
+  flex-shrink: 0;
 }
 
 .product-detail__image-actions {
-  position: absolute;
-  top: 12px;
-  right: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
 .product-detail__favorite-icon {
