@@ -239,6 +239,16 @@ function isSparePart(rawTitle, text) {
 // Motorola, mas de sofá na Mobly). Rodam antes das regras gerais. Aviso 126 do Pinterest:
 // categoria com só 1–2 níveis; a Motorola caía no padrão da loja ("Eletrônicos", 1 nível).
 const MERCHANT_RULES = {
+  // PACCO (garrafas e copos térmicos). Âncora no começo: "Cinta de Silicone para Garrafa" não é garrafa.
+  pacco: [
+    [/^(mini )?garrafa termica\b/, 3800], // Garrafas térmicas
+    [/^garrafa\b/, 3809], // Garrafas de água
+    [/^copo\b/, 2951], // Copos
+    [/^caneca\b/, 2169], // Canecas
+    [/^mochila\b/, 100], // Mochilas
+    [/^bolsa\b/, 3032], // Bolsas
+    [/^(pote|fresh|super lunch box|lunch box|go sandwich|capa|alca|cinta|bola mixer|multiholder)\b/, 2920], // Marmitas para alimentos e bebidas
+  ],
   // Móveis de área externa (Eco Flame): sem categoria no feed. A ordem importa: capa e
   // lareira antes de "mesa" ("Lareira de Mesa"); kit/lounge/"2 Puffs + ..." é conjunto.
   ecoflame: [
@@ -324,6 +334,7 @@ const MERCHANT_DEFAULT = {
   technos: 201, // relógios (inclui os "Kit Technos" e o contador de tempo)
   eurorelogios: 201, // relógios e "Kit Euro" (relógio + pulseira/colar)
   swissmove: 5181, // malas de viagem, frasqueiras, tags e porta-passaporte
+  pacco: 2920, // acessórios de garrafa e copo (os principais pegam as regras acima)
   lego: 1254, // brinquedos de montar
   blendibox: 3032, // bolsas (necessaires, chaveiros e transversais pegam as regras acima)
   kippling: 5181, // malas e bolsas (estojo, sacola... sem a palavra "bolsa" no título)

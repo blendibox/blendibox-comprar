@@ -22,6 +22,7 @@ import { convertGoogleRows } from './lib/google-feed.mjs'
 import { tidyFashionTitle, productPageGroup } from './lib/fashionTitle.mjs'
 import { cutRepeatedTitle } from './lib/repeatedTitle.mjs'
 import { fetchVtexRows } from './lib/vtex.mjs'
+import { dropRemovedFromStore } from './lib/storeSitemap.mjs'
 import {
   upsizeProductServeImage,
   pickRealImage,
@@ -441,7 +442,8 @@ async function main() {
     await markFeedUnavailable(err)
     throw err
   }
-  const rawRows = downloaded.flat()
+  // Feed parado: "sitemapHost" tira o que já saiu da loja (lib/storeSitemap.mjs).
+  const rawRows = await dropRemovedFromStore(downloaded.flat(), merchantsConfig.merchants)
   rawRows.push(...(await fetchGrupoBoticarioRows()))
   rawRows.push(...(await fetchAmazonRows()))
   // Shopee foi desativada em 2026-09-17: o catálogo (top-N por nota, de um feed

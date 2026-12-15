@@ -15,6 +15,12 @@
       "format": "google",
       "minRows": 1000,
       "url": "https://ui.awin.com/productdata-darwin-download/publisher/2104315/{{AWIN_API_KEY}}/1/feed/F4785.ssv.gz"
+    },
+    {
+      "id": "pacco",
+      "format": "google",
+      "minRows": 300,
+      "url": "https://ui.awin.com/productdata-darwin-download/publisher/2104315/{{AWIN_API_KEY}}/1/feed/F4706.ssv.gz"
     }
   ]
 }

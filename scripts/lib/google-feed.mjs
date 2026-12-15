@@ -51,6 +51,21 @@ const TITLE_RULES = {
     [/\b(armario|sapateira|organizador|multiuso|utilitario|banheiro)\b/, 'Armários e sapateiras'],
     [/./, 'Outros móveis'],
   ],
+  // PACCO: a categoria do Google vem errada (tampa como "acessório de fliperama").
+  130751: [
+    [/^(mini )?garrafa termica\b/, 'Garrafas térmicas'],
+    [/^garrafa\b/, 'Garrafas'],
+    [/^(copo|caneca)\b/, 'Copos e canecas'],
+    [/^(bolsa|mochila)\b/, 'Bolsas e mochilas'],
+    [/^(pote|fresh|super lunch box|lunch box|go sandwich)\b/, 'Potes e marmitas'],
+    [/./, 'Acessórios para garrafas'],
+  ],
+}
+
+// PACCO (130751): o feed traz junto a peça de reposição (tampa, borracha, canudo
+// avulso) e a embalagem de presente, que não são o que alguém vem comparar.
+const SKIP_TITLES = {
+  130751: /^(tampa|borracha|kit borracha|kit slider|canudo avulso|colher avulsa|extrator|anel de silicone|gift box)\b/,
 }
 
 // Carraro: o feed tira as quebras de linha da ficha técnica e cola os itens
@@ -130,6 +145,7 @@ export function googleRowToAwinRow(row, now = new Date()) {
   const price = currentPrice(row, now)
   if (!price) return null
   if (!row.id || !row.title || !row.aw_deep_link || !row.advertiser_id) return null
+  if (SKIP_TITLES[row.advertiser_id]?.test(normalizeTitle(row.title))) return null
   return {
     aw_deep_link: row.aw_deep_link,
     product_name: row.title,
