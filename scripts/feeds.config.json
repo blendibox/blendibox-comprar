@@ -21,6 +21,12 @@
       "format": "google",
       "minRows": 300,
       "url": "https://ui.awin.com/productdata-darwin-download/publisher/2104315/{{AWIN_API_KEY}}/1/feed/F4706.ssv.gz"
+    },
+    {
+      "id": "garmin",
+      "format": "google",
+      "minRows": 150,
+      "url": "https://ui.awin.com/productdata-darwin-download/publisher/2104315/{{AWIN_API_KEY}}/1/feed/F5490.ssv.gz"
     }
   ]
 }

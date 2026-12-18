@@ -239,6 +239,27 @@ function isSparePart(rawTitle, text) {
 // Motorola, mas de sofá na Mobly). Rodam antes das regras gerais. Aviso 126 do Pinterest:
 // categoria com só 1–2 níveis; a Motorola caía no padrão da loja ("Eletrônicos", 1 nível).
 const MERCHANT_RULES = {
+  // Clóvis Calçados: o começo do título diz o que é. "Sandália Feminina Meia Pata" caía em
+  // meias (209) e "Kit Sandália + Mochila" em mochila; o produto principal é o calçado.
+  cloviscalcados: [
+    [/^(mini melissa|my first mini melissa|melissa|tenis|sandalia|sapatilha|sapato|sapatenis|chinelo|bota|botina|coturno|tamanco|scarpin|mocassim|rasteira|papete|chuteira|alpargata|kit (sandalia|chinelo|tenis|papete|bota|sapatilha))\b/, 187], // Sapatos
+  ],
+  // Garmin (relógios, GPS, ciclismo). "Monitor" cai nas regras gerais como monitor de
+  // computador (305) e "computador de mergulho" como computador desktop (325), por isso
+  // as regras da loja vêm antes. "Outlet" na frente do título não conta.
+  garmin: [
+    [/^(outlet )?(relogio|smartwatch)\b/, 201], // Relógios de pulso
+    [/^(outlet )?computador de mergulho\b/, 1137], // Medidor de descompressão (computador de mergulho)
+    [/^(outlet )?(faixa para monitor|cinta elastica)\b/, 505819], // Acessórios para monitores de atividade
+    [/^(outlet )?(pulseira|bracelete|kit pulseiras?|kit quick|cirqa|faixa|keeper)\b/, 5122], // Acessórios para relógios
+    [/^(outlet )?balanca\b/, 500], // Balanças de banheiro
+    [/^(outlet )?monitor\b/, 500009], // Monitores de atividade (cardíaco, de sono)
+    [/^(outlet )?gps\b/, 339], // Sistemas de navegação GPS
+    [/^(outlet )?(mapa|sd card)\b/, 3895], // Acessórios para GPS
+    [/^(outlet )?ciclocomputador\b/, 3243], // Computadores para bicicletas
+    [/^(outlet )?pedal\b/, 4593], // Pedais para bicicletas
+    [/\b(capa|suporte|encaixe|cordao antiqueda)\b.*\b(edge|ciclocomputador|bicicleta)\b/, 5540], // Acessórios para computador de bicicleta
+  ],
   // PACCO (garrafas e copos térmicos). Âncora no começo: "Cinta de Silicone para Garrafa" não é garrafa.
   pacco: [
     [/^(mini )?garrafa termica\b/, 3800], // Garrafas térmicas

@@ -83,23 +83,23 @@ async function request(url, { fetchImpl, pause }) {
   throw new Error(`${lastError?.message || lastError} em ${url}`)
 }
 
-const searchUrl = (host, categoryPath, from) =>
-  `https://${host}/api/catalog_system/pub/products/search?${categoryPath ? `fq=C:/${categoryPath}/&` : ''}fq=isAvailablePerSalesChannel_1:1&_from=${from}&_to=${from + PAGE_SIZE - 1}`
+const searchUrl = (host, categoryPath, from, order = '') =>
+  `https://${host}/api/catalog_system/pub/products/search?${categoryPath ? `fq=C:/${categoryPath}/&` : ''}fq=isAvailablePerSalesChannel_1:1${order ? `&O=${order}` : ''}&_from=${from}&_to=${from + PAGE_SIZE - 1}`
 
-async function firstPage(host, categoryPath, io) {
-  const first = await request(searchUrl(host, categoryPath, 0), io)
+async function firstPage(host, categoryPath, io, order = '') {
+  const first = await request(searchUrl(host, categoryPath, 0, order), io)
   if (!Array.isArray(first.data)) throw new Error(`resposta inesperada da API de catálogo em ${host}`)
   return first
 }
 
 // Páginas seguintes. Sem o total no cabeçalho (algumas lojas não mandam), vai
 // até vir uma página incompleta.
-async function readPages(host, categoryPath, first, io) {
+async function readPages(host, categoryPath, first, io, order = '') {
   const products = [...first.data]
   let last = first.data.length
   for (let from = PAGE_SIZE; from < MAX_PER_QUERY; from += PAGE_SIZE) {
     if (first.total !== null ? from >= first.total : last < PAGE_SIZE) break
-    const page = (await request(searchUrl(host, categoryPath, from), io)).data
+    const page = (await request(searchUrl(host, categoryPath, from, order), io)).data
     last = page.length
     products.push(...page)
   }
@@ -114,6 +114,14 @@ async function readCategory(host, node, parentPath, io) {
       const products = []
       for (const child of node.children) products.push(...(await readCategory(host, child, categoryPath, io)))
       return products
+    }
+    // Sem subcategorias conhecidas: até o dobro do teto dá pra ler em duas ordens
+    // opostas de preço (as 2.500 mais baratas + as 2.500 mais caras cobrem tudo; só
+    // preços iguais exatamente no meio poderiam escapar). Clóvis, Feminino: 4.319.
+    if (first.total <= MAX_PER_QUERY * 2) {
+      const asc = await firstPage(host, categoryPath, io, 'OrderByPriceASC')
+      const desc = await firstPage(host, categoryPath, io, 'OrderByPriceDESC')
+      return [...(await readPages(host, categoryPath, asc, io, 'OrderByPriceASC')), ...(await readPages(host, categoryPath, desc, io, 'OrderByPriceDESC'))]
     }
     warn(`[vtex] ${host}: categoria ${categoryPath} tem ${first.total} produtos, só os primeiros ${MAX_PER_QUERY} lidos`)
   }
@@ -157,14 +165,21 @@ function plainText(html) {
 }
 
 // "/Malas/Mala de bordo/" -> "Mala de bordo"
-function deepestCategory(product) {
-  return String(product.categories?.[0] ?? '')
-    .split('/')
-    .filter(Boolean)
-    .pop() ?? ''
+// Opcional por loja (config "vtex"): "categoryDepth" usa o nível N do caminho em vez do
+// último (Clóvis: "/Feminino/Sandália/Salto baixo/" vira "Sandália", não "Salto baixo");
+// "categoryDepthByRoot" troca o nível quando o caminho começa por certa raiz
+// ("Infantil" tem o gênero no meio) e "categorySuffixByRoot" acrescenta um sufixo
+// ("Sandália infantil", pra não misturar com a adulta).
+function deepestCategory(product, vtex = {}) {
+  const parts = String(product.categories?.[0] ?? '').split('/').filter(Boolean)
+  const depth = vtex.categoryDepthByRoot?.[parts[0]] ?? vtex.categoryDepth
+  if (!depth) return parts.pop() ?? ''
+  const name = parts[Math.min(depth, parts.length) - 1] ?? ''
+  const suffix = vtex.categorySuffixByRoot?.[parts[0]]
+  return suffix && name ? `${name} ${suffix}` : name
 }
 
-export function vtexProductToRow(product, { merchantId, merchantName, host, now = new Date().toISOString() }) {
+export function vtexProductToRow(product, { merchantId, merchantName, host, vtex, now = new Date().toISOString() }) {
   const available = (product.items ?? [])
     .map((item) => ({ item, offer: offerOf(item) }))
     .filter(({ offer }) => offer && offer.AvailableQuantity > 0 && offer.Price > 0)
@@ -178,7 +193,7 @@ export function vtexProductToRow(product, { merchantId, merchantName, host, now 
   // O link leva à variação que tem o preço mostrado
   const link = awinDeepLink(merchantId, `${page}?skuId=${item.itemId}`)
   const [main, second = '', third = '', fourth = ''] = images
-  const category = deepestCategory(product)
+  const category = deepestCategory(product, vtex)
   return {
     aw_deep_link: link,
     product_name: product.productName.trim(),
@@ -249,7 +264,7 @@ async function fetchStoreRows(merchantId, merchant, { fetchImpl, pause, now, cac
   let problem
   try {
     const products = await readStore(merchant.vtex, { fetchImpl, pause })
-    const rows = uniqueRows(products, { merchantId, merchantName: merchant.displayName, host, now: new Date(now).toISOString() })
+    const rows = uniqueRows(products, { merchantId, merchantName: merchant.displayName, host, vtex: merchant.vtex, now: new Date(now).toISOString() })
     const enough = !cache || ageDays > CACHE_MAX_AGE_DAYS || rows.length >= cache.rows.length * MIN_RATIO_VS_CACHE
     if (rows.length && enough) {
       await mkdir(cacheDir, { recursive: true })

@@ -60,6 +60,17 @@ const TITLE_RULES = {
     [/^(pote|fresh|super lunch box|lunch box|go sandwich)\b/, 'Potes e marmitas'],
     [/./, 'Acessórios para garrafas'],
   ],
+  // Garmin: cada cor é um produto próprio na loja (endereço próprio), então não há
+  // grupo de variações. Pelo começo do título; "Outlet" na frente não conta.
+  132110: [
+    [/^(outlet )?(relogio|smartwatch|computador de mergulho)\b/, 'Relógios'],
+    [/^(outlet )?(pulseira|bracelete|kit pulseiras?|kit quick|cirqa|faixa|keeper)\b/, 'Pulseiras e cintas'],
+    [/^(outlet )?(monitor|cinta elastica|balanca)\b/, 'Monitores e saúde'],
+    [/^(outlet )?fone\b/, 'Fones de ouvido'],
+    [/^(outlet )?(gps|sonar|mapa|sd card)\b/, 'GPS e navegação'],
+    [/\b(bicicleta|bike|ciclo\w*|pedal|edge|varia|mountain)\b/, 'Ciclismo'],
+    [/./, 'Acessórios Garmin'],
+  ],
 }
 
 // PACCO (130751): o feed traz junto a peça de reposição (tampa, borracha, canudo
