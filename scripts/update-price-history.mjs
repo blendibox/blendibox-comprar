@@ -18,6 +18,13 @@ const INDEX_PATH = path.join(DATA_DIR, 'index.json')
 // como marcador de frescor: só gravamos preço de "hoje" se o feed foi buscado hoje.
 const META_PATH = path.join(DATA_DIR, 'meta.json')
 const HISTORY_PATH = path.join(ROOT, 'data', 'price-history.json')
+// Histórico de produtos que SUMIRAM do catálogo de hoje, guardado por alguns dias
+// (feed da loja que oscila: a Centauro foi de 37 mil pra 23,7 mil linhas em 14/12 e
+// voltou; sem isso cada oscilação apagava o histórico dos que sumiram). Fica num
+// arquivo à parte porque as CHAVES de price-history.json são a referência da trava
+// de catálogo (fetch-feeds.mjs): a vitrine do último build bom, sem os ausentes.
+const RETAINED_PATH = path.join(ROOT, 'data', 'price-history-retained.json')
+const RETENTION_DAYS = 7
 // Lista enxuta de todo produto com queda de preço confirmada nesta rodada —
 // pequena o suficiente pro Worker de e-mail (ver worker/newsletter-worker.js)
 // buscar direto, sem precisar do index.json inteiro (dezenas de MB).
@@ -82,8 +89,18 @@ async function walkProductFiles(dir) {
   return files
 }
 
+function daysBetween(fromIso, toIso) {
+  return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86400000)
+}
+
 async function main() {
   const { assessPriceDrop, isPlausiblePrice } = await loadPriceDrop()
+  let retained = {}
+  try {
+    retained = JSON.parse(await readFile(RETAINED_PATH, 'utf-8'))
+  } catch {
+    // Ainda não existe — começa vazio.
+  }
   let history = {}
   try {
     history = JSON.parse(await readFile(HISTORY_PATH, 'utf-8'))
@@ -138,6 +155,7 @@ async function main() {
   // histórico nem viram queda.
   let absurdPricesPurged = 0
   let absurdCurrentSkipped = 0
+  let restoredFromRetained = 0
   const droppedProducts = []
   const droppedTodayProducts = []
   // Reconstrói o histórico do zero só com os produtos processados agora — assim
@@ -168,7 +186,12 @@ async function main() {
     // searchPrice atual, nunca um registro empilhado (evita a barra vertical no
     // gráfico e a legenda enganada).
     // Os pontos-isca já gravados saem aqui (o histórico se limpa sozinho a cada rodada).
-    const stateBefore = history[key] ?? []
+    // Produto que sumiu há poucos dias e voltou: retoma a série guardada.
+    const stateBefore = history[key] ?? retained[key]?.series ?? []
+    if (key in retained) {
+      if (!(key in history)) restoredFromRetained++
+      delete retained[key]
+    }
     const plausibleBefore = stateBefore.filter((pt) => isPlausiblePrice(pt.price))
     absurdPricesPurged += stateBefore.length - plausibleBefore.length
     const series = compactSeries(dedupeByDate(plausibleBefore))
@@ -263,6 +286,22 @@ async function main() {
     updated++
   }
 
+  // Quem estava no histórico e não está mais no de hoje vai pro arquivo de retidos
+  // (com a data em que sumiu); quem passou da janela de dias sai de vez.
+  let retainedNow = 0
+  let retainedExpired = 0
+  for (const [key, series] of Object.entries(history)) {
+    if (key in nextHistory || key in retained) continue
+    retained[key] = { since: today, series }
+    retainedNow++
+  }
+  for (const [key, entry] of Object.entries(retained)) {
+    if (daysBetween(entry.since, today) > RETENTION_DAYS) {
+      delete retained[key]
+      retainedExpired++
+    }
+  }
+  await writeFile(RETAINED_PATH, JSON.stringify(retained))
   await writeFile(HISTORY_PATH, JSON.stringify(nextHistory))
   if (index.length) await writeFile(INDEX_PATH, JSON.stringify(index))
   await writeFile(PRICE_DROPS_PATH, JSON.stringify(droppedProducts))
@@ -273,6 +312,10 @@ async function main() {
     `Histórico de preço: ${updated} produtos atualizados, ${skipped} pulados (sem página), ` +
       `${Object.keys(nextHistory).length} chaves no total (antes: ${Object.keys(history).length}), ` +
       `${priceDrops} com queda vs. o preço habitual (${verifiedDrops} verificadas; ${droppedTodayProducts.length} verificadas que caíram hoje).`
+  )
+  console.log(
+    `Histórico retido (${RETENTION_DAYS} dias): ${retainedNow} produtos sumiram hoje e foram guardados, ` +
+      `${restoredFromRetained} voltaram e retomaram a série, ${retainedExpired} expiraram; ${Object.keys(retained).length} guardados agora.`
   )
   if (absurdPricesPurged > 0 || absurdCurrentSkipped > 0) {
     console.log(
