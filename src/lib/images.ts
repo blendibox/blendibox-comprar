@@ -18,6 +18,10 @@ export function proxyOriginUrl(url: string): string | null {
   }
 }
 
+// Lojas com "storePhotoFallback" em scripts/merchants.config.json.
+const STORE_PHOTO_URL = /^https:\/\/www\.gigantec\.com\.br\//i
+const STORE_RETRY_MARK = 'nova-tentativa=1'
+
 // Plano B quando a proxy da Awin (images2.productserve.com) falha: troca a
 // imagem pela original do lojista. Caso real, 2026-11-23: o backend da proxy
 // passou a responder 503 "Backend is unhealthy" pra ~65–75% das imagens que não
@@ -36,6 +40,22 @@ export function installProxyImageFallback(): void {
   w.__proxyImageFallback = true
 
   const swap = (img: HTMLImageElement) => {
+    // Foto direto da loja (ver photoFromStore). Pedidas várias de uma vez, algumas
+    // falham e abrem logo depois (22/12/2026: 3 de 24), então há uma segunda
+    // tentativa, marcada na própria URL; se falhar de novo, entra o aviso. O
+    // aviso não casa com a regra, então não há laço.
+    const failed = img.currentSrc || img.src
+    if (STORE_PHOTO_URL.test(failed)) {
+      if (failed.includes(STORE_RETRY_MARK)) {
+        img.src = '/foto-indisponivel.png'
+        return
+      }
+      setTimeout(() => {
+        // a pessoa pode ter trocado de foto na galeria nesse meio-tempo
+        if ((img.currentSrc || img.src) === failed) img.src = `${failed}?${STORE_RETRY_MARK}`
+      }, 1500 + Math.random() * 1500)
+      return
+    }
     if (img.dataset.originFallback) return
     const origin = proxyOriginUrl(img.currentSrc || img.src)
     if (!origin) return

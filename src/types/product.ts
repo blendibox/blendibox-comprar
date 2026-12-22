@@ -99,6 +99,8 @@ export interface Product {
   canonicalSlug: string
   // Foto indisponível no momento (aviso no lugar) — ver flagUnavailablePhotos.
   photoUnavailable?: boolean
+  // awImageUrl é o arquivo da própria loja: o navegador abre, servidores não.
+  photoFromStore?: boolean
   priceHistory?: PricePoint[]
   // Preenchido só quando o preço de hoje é uma queda real de ≥5% em relação ao
   // PREÇO HABITUAL do produto (mediana dos últimos até 90 dias — não o preço de

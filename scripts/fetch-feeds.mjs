@@ -511,6 +511,8 @@ async function main() {
 
   // Lojas com "flagBrokenPhotos": produtos cuja foto é testada depois, por loja
   const photoCheckByMerchant = new Map()
+  // ...e, dessas, as que mostram a foto direto da loja quando a proxy falha
+  const storePhotoMerchants = new Set()
 
   function finalizeProduct(mapped, merchant, realImage) {
     mapped.awImageUrl = realImage
@@ -542,6 +544,7 @@ async function main() {
 
     products.push(product)
     if (merchant.flagBrokenPhotos) {
+      if (merchant.storePhotoFallback) storePhotoMerchants.add(merchant.slug)
       if (!photoCheckByMerchant.has(merchant.slug)) photoCheckByMerchant.set(merchant.slug, [])
       photoCheckByMerchant.get(merchant.slug).push(product)
     }
@@ -670,9 +673,12 @@ async function main() {
   // levarem o aviso.
   for (const [merchantSlug, list] of photoCheckByMerchant) {
     console.log(`[fotos] ${merchantSlug}: testando ${list.length} fotos...`)
-    const { flagged, unchecked, reasons, seconds } = await flagUnavailablePhotos(list)
+    const { flagged, fromStore, unchecked, reasons, seconds } = await flagUnavailablePhotos(list, {
+      storeFallback: storePhotoMerchants.has(merchantSlug),
+    })
     console.log(
-      `[fotos] ${merchantSlug}: ${flagged} sem foto (aviso no lugar, fim das listagens, fora dos feeds do Google/Pinterest); ` +
+      `[fotos] ${merchantSlug}: ${flagged} recusadas pela proxy, ${fromStore} com a foto direto da loja ` +
+        `(fora dos feeds do Google/Pinterest; sem foto nenhuma vai pro fim das listagens); ` +
         `${seconds}s — motivos: ${JSON.stringify(reasons)}`
     )
     if (unchecked) {
@@ -854,7 +860,8 @@ async function main() {
   // Produto sem foto vai pro fim: a ordem do índice é a ordem "Relevância" da
   // busca e das categorias (o sort é estável; ordenar por preço não muda).
   const indexProducts = [...groupRepresentative.values()].sort(
-    (a, b) => Number(Boolean(a.photoUnavailable)) - Number(Boolean(b.photoUnavailable))
+    (a, b) =>
+      Number(Boolean(a.photoUnavailable && !a.photoFromStore)) - Number(Boolean(b.photoUnavailable && !b.photoFromStore))
   )
 
   const index = indexProducts.map((p) => ({

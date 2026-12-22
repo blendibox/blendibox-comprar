@@ -453,6 +453,14 @@ function formatPrice(value, currency) {
   }
 }
 
+// Foto que só abre em navegador (loja que recusa servidores, inclusive o proxy de
+// imagens do Gmail): no e-mail vai o nosso aviso. Ver storePhotoFallback.
+function emailImage(url) {
+  return /^https:\/\/www\.gigantec\.com\.br\//i.test(url || '')
+    ? 'https://comprar.blendibox.com.br/foto-indisponivel.png'
+    : url
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -487,7 +495,7 @@ function buildDigestHtml(digest) {
         <tr>
           <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;">
             <a href="${item.url}" style="text-decoration:none;color:inherit;display:flex;gap:12px;align-items:center;">
-              <img src="${item.image}" width="72" height="72" style="border-radius:8px;background:#fafafa;object-fit:contain;" alt="${escapeHtml(item.productName)}" />
+              <img src="${emailImage(item.image)}" width="72" height="72" style="border-radius:8px;background:#fafafa;object-fit:contain;" alt="${escapeHtml(item.productName)}" />
               <span>
                 <span style="display:block;font-size:11px;color:#888;text-transform:uppercase;">${escapeHtml(item.merchantDisplayName)}</span>
                 <span style="display:block;font-size:14px;color:#111;margin:2px 0;">${escapeHtml(item.productName)}</span>
@@ -617,7 +625,7 @@ function buildPriceDropEmailHtml(products, siteUrl) {
         <tr>
           <td style="padding:12px 0;border-bottom:1px solid #e5e7eb;">
             <a href="${siteUrl}/${p.merchantSlug}/${p.slug}" style="text-decoration:none;color:inherit;display:flex;gap:12px;align-items:center;">
-              <img src="${p.awImageUrl}" width="72" height="72" style="border-radius:8px;background:#fafafa;object-fit:contain;" alt="${escapeHtml(p.productName)}" />
+              <img src="${emailImage(p.awImageUrl)}" width="72" height="72" style="border-radius:8px;background:#fafafa;object-fit:contain;" alt="${escapeHtml(p.productName)}" />
               <span>
                 <span style="display:block;font-size:11px;color:#888;text-transform:uppercase;">${escapeHtml(p.merchantDisplayName)}</span>
                 <span style="display:block;font-size:14px;color:#111;margin:2px 0;">${escapeHtml(p.productName)}</span>

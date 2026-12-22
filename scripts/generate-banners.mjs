@@ -56,7 +56,7 @@ async function loadDeepLink(merchantSlug, slug) {
 }
 
 async function buildItem(product, label) {
-  if (!(await hasReachableImage(product.awImageUrl))) return null
+  if (product.photoUnavailable || !(await hasReachableImage(product.awImageUrl))) return null
   const url = await loadDeepLink(product.merchantSlug, product.slug)
   if (!url) return null
 

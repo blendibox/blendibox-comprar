@@ -56,6 +56,8 @@ async function pickWithReachableImage(pool, week) {
   const maxAttempts = Math.min(pool.length, 20)
   for (let i = 0; i < maxAttempts; i++) {
     const candidate = pool[(week + i) % pool.length]
+    // foto que só o navegador abre (ver flagUnavailablePhotos) quebraria no e-mail
+    if (candidate.photoUnavailable) continue
     if (await hasReachableImage(candidate.awImageUrl)) return candidate
   }
   return null

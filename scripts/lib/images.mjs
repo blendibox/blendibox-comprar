@@ -186,25 +186,61 @@ const OTHER_PHOTO_FIELDS = [
 // Só o redirect pro noimage.gif marca: erro HTTP, timeout ou rede (queda geral da
 // proxy, como em 23/11) deixam a foto como está. budgetMs limita o tempo total,
 // pra uma proxy lenta não segurar o deploy; o que não deu tempo fica como está.
-export async function flagUnavailablePhotos(products, { verify = verifyImageUrl, concurrency = 20, budgetMs = 8 * 60 * 1000, now = Date.now } = {}) {
+//
+// "storeFallback" ("storePhotoFallback" em merchants.config.json): em vez do aviso,
+// a página usa a foto direto da loja. Caso real, 22/12/2026: o Cloudflare da
+// Gigantec recusa a proxy da Awin e robôs (403), mas um navegador comum abre o
+// arquivo. O produto segue com photoUnavailable=true, porque tudo o que busca a
+// foto a partir de um servidor (Google/Pinterest, destaques, resumo, banners)
+// continua sem poder usá-la; photoFromStore=true diz que o visitante a vê. Se
+// não carregar no navegador, o site troca pelo aviso (src/lib/images.ts).
+export async function flagUnavailablePhotos(products, { verify = verifyImageUrl, concurrency = 20, budgetMs = 8 * 60 * 1000, now = Date.now, storeFallback = false } = {}) {
   const startedAt = now()
   const reasons = {}
   let flagged = 0
   let unchecked = 0
+  let fromStore = 0
+  const kept = [] // proxy entregou daqui, ou não deu tempo de testar
+
+  const markBroken = (product) => {
+    product.photoUnavailable = true
+    if (storeFallback && isStorePhoto(product.merchantImageUrl)) {
+      fromStore++
+      product.photoFromStore = true
+      product.awImageUrl = product.merchantImageUrl
+      for (const field of OTHER_PHOTO_FIELDS) if (product[field] && !isStorePhoto(product[field])) product[field] = ''
+      return
+    }
+    product.awImageUrl = UNAVAILABLE_PHOTO_URL
+    for (const field of OTHER_PHOTO_FIELDS) if (product[field]) product[field] = ''
+  }
+
   await mapWithConcurrency(products, concurrency, async (product) => {
     if (now() - startedAt > budgetMs) {
       unchecked++
+      kept.push(product)
       return
     }
     const { reason } = await verify(product.awImageUrl)
     reasons[reason] = (reasons[reason] || 0) + 1
-    if (reason !== 'broken') return
+    if (reason !== 'broken') {
+      if (reason === 'real') kept.push(product)
+      return
+    }
     flagged++
-    product.photoUnavailable = true
-    product.awImageUrl = UNAVAILABLE_PHOTO_URL
-    for (const field of OTHER_PHOTO_FIELDS) if (product[field]) product[field] = ''
+    markBroken(product)
   })
-  return { flagged, unchecked, reasons, seconds: Math.round((now() - startedAt) / 1000) }
+  // Proxy quase toda bloqueada: o pouco que ela ainda entrega aqui é cópia em
+  // cache no servidor do build, e quem visita de outro lugar já vê "No image".
+  if (storeFallback && flagged && flagged / (flagged + (reasons.real || 0)) >= 0.9) {
+    for (const product of kept) if (isStorePhoto(product.merchantImageUrl)) markBroken(product)
+  }
+  return { flagged, fromStore, unchecked, reasons, seconds: Math.round((now() - startedAt) / 1000) }
+}
+
+// Foto hospedada na própria loja (não é a proxy da Awin nem um "sem foto").
+function isStorePhoto(url) {
+  return isRealImageUrl(url) && /^https:\/\//i.test(url) && !url.includes('images2.productserve.com')
 }
 
 // Roda `fn` sobre `items` com no máximo `limit` chamadas em paralelo — usado
