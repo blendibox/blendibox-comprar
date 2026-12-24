@@ -1,8 +1,6 @@
-// Carrossel "Produtos Blendibox" do rodapé. Lê as páginas da loja ao vivo (ver
-// scripts/lib/blendibox.mjs — mesma fonte do merchant Blendibox no catálogo) e
-// só lista produto que tem pelo menos UMA variação à venda agora. O XML Google
-// Shopping da Yampi, usado antes, atrasava: marcava como "in stock" produtos já
-// despublicados, e o rodapé mandava a pessoa pra home da loja.
+// Carrossel "Produtos Blendibox" do rodapé. Usa o XML Google Shopping da Yampi
+// (ver scripts/lib/blendibox.mjs — mesma fonte do merchant Blendibox no catálogo)
+// e só lista produto que tem pelo menos UMA variação "in stock".
 import { writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

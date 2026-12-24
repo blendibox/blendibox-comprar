@@ -458,8 +458,8 @@ async function main() {
   // aconteceu em 12/10: 374 itens curados, 0 publicados).
   rawRows.push(...(await fetchShopeeRows()))
   // Loja própria (Blendibox): cada variação de cor disponível vira um produto,
-  // lido ao vivo das páginas da loja (ver scripts/lib/blendibox.mjs). Também
-  // PRECISA vir antes do dedup. Loja fora do ar devolve [] e o build segue.
+  // lido do XML da Yampi (ver scripts/lib/blendibox.mjs). Também PRECISA vir
+  // antes do dedup. XML fora do ar usa o último estado bom e o build segue.
   rawRows.push(...(await fetchBlendiboxRows()))
   // Lojas com feed da Awin parado, lidas direto da loja VTEX ("vtex" no
   // merchants.config.json, ver scripts/lib/vtex.mjs). Também antes do dedup.

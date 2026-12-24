@@ -1,27 +1,22 @@
-// Loja própria da Blendibox (bolsas, Yampi) lida AO VIVO das páginas de produto
-// em www.blendibox.com.br — fonte única do rodapé "Produtos Blendibox" e do
+// Loja própria da Blendibox (bolsas, Yampi) lida do XML Google Shopping que a
+// própria Yampi publica — fonte única do rodapé "Produtos Blendibox" e do
 // merchant "Blendibox" dentro do Compare Ofertas (cada variação de cor vira um
 // produto).
 //
-// Por que não o XML Google Shopping da Yampi (usado antes só pro rodapé): é um
-// retrato que atrasa em relação à loja. Em 2026-10-28 ele listava 6 das 16 cores
-// da Maxi Bolsa e marcava como "in stock" 4 produtos cuja página já redirecionava
-// pra home (despublicados) — o rodapé mandava gente pra uma loja sem o produto.
+// Até 22/12/2026 o preço e o estoque vinham das páginas de www.blendibox.com.br.
+// A proteção da loja (GoCache, na infraestrutura da Yampi) passou a recusar o
+// servidor do GitHub ("Acesso Bloqueado"), e a pedido da dona da loja o site nem
+// é mais consultado: só o XML, que abre de qualquer lugar.
 //
-// A página de produto existente traz, no próprio HTML (sem JS): o JSON-LD
-// Product (nome, descrição, marca, imagens) e o bloco `"skus":{"data":[...]}` com,
-// POR VARIAÇÃO: sku, cor, preço, imagens da cor, `stock_status` e `blocked_sale`.
-// Produto despublicado responde 302 pra home. A lista de produtos vem do
-// products_sitemap.xml da própria loja.
+// Limite conhecido: o XML é um retrato que pode atrasar em relação à loja. Em
+// 2026-10-28 ele listava 6 das 16 cores da Maxi Bolsa e marcava como "in stock"
+// 4 produtos já despublicados. Em 22/12/2026 batia com o último estado lido das
+// páginas. Se o site mostrar item que saiu da loja, é aqui que se olha.
 //
 // Último estado bom (data/blendibox-store.json, versionado como os outros
-// snapshots do workflow): em 2026-11-14 a loja (atrás da CDN GoCache da Yampi)
-// passou a devolver ao runner do GitHub um sitemap sem produtos — responde normal
-// do Brasil. Sem esse fallback o build gravava "zero produtos", o merchant
-// Blendibox sumia do catálogo (hub /blendibox/ virava 404, feeds do Google e do
-// Pinterest perdiam os itens) e o rodapé ficava vazio por dias sem ninguém notar.
-// Agora, se a loja não responde, o build reaproveita o último estado lido com
-// sucesso (até 14 dias) e avisa em voz alta no log do Actions.
+// snapshots do workflow): se o XML não responder ou vier sem produtos, o build
+// reaproveita o último estado lido com sucesso (até 14 dias) e avisa em voz alta
+// no log do Actions.
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,11 +31,7 @@ const SNAPSHOT_MAX_AGE_DAYS = 14
 const SNAPSHOT_REFRESH_DAYS = 3
 
 const STORE_URL = 'https://www.blendibox.com.br'
-const SITEMAP_URL = `${STORE_URL}/products_sitemap.xml`
-// XML Google Shopping da Yampi, só como LISTA de endereços quando o sitemap não
-// responde (em 15/12/2026 o do www redireciona pra home). O preço e o estoque
-// continuam vindo da página de cada produto, porque o XML atrasa (ver o começo
-// deste arquivo). Feed público da loja, o mesmo que o Google Merchant lê.
+// Feed público da loja, o mesmo que o Google Merchant lê.
 const FEED_URL = 'https://s3.amazonaws.com/images.yampi.me/xml/5ad01bc0-b9e8-11ef-a5ab-4fac252c0534.xml'
 const USER_AGENT = 'Mozilla/5.0 (compatible; CompareOfertasBot/1.0; +https://comprar.blendibox.com.br)'
 const MERCHANT_ID = 'blendibox'
@@ -63,36 +54,13 @@ function warn(message) {
   if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Blendibox::${message.replace(/\r?\n/g, ' ')}`)
 }
 
-// Texto curto pro log: status + servidor/CDN + redirecionamento + um pedaço do
-// corpo (WAF/CDN costuma explicar o bloqueio ali).
-function describeResponse(page) {
-  return (
-    `HTTP ${page.status}` +
-    `${page.server ? ` (server: ${page.server})` : ''}` +
-    `${page.location ? ` → ${page.location}` : ''}` +
-    `${page.snippet ? ` — "${page.snippet}"` : ''}`
-  )
-}
-
-// GET com redirect manual: 302 pra home é o sinal de "produto despublicado" (não
-// é erro, nem se tenta de novo); só erro de rede/5xx é repetido.
-async function fetchPage(url) {
+async function fetchFeed() {
   let lastError = null
   for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++) {
     try {
-      const res = await fetch(url, {
-        redirect: 'manual',
-        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xml' },
-        signal: AbortSignal.timeout(20000),
-      })
-      const server = res.headers.get('server') || ''
-      if (res.status >= 300 && res.status < 400) {
-        return { status: res.status, body: '', server, location: res.headers.get('location') || '' }
-      }
-      if (res.status >= 500) throw new Error(`HTTP ${res.status}`)
-      if (res.status === 200) return { status: 200, body: await res.text(), server }
-      const snippet = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 160)
-      return { status: res.status, body: '', server, snippet }
+      const res = await fetch(FEED_URL, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(20000) })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return await res.text()
     } catch (err) {
       lastError = err
       if (attempt < FETCH_ATTEMPTS) await sleep(attempt * 1500)
@@ -101,83 +69,26 @@ async function fetchPage(url) {
   throw lastError
 }
 
-// Endereços dos produtos no XML da Yampi: um <item> por variação, então vários
-// apontam pro mesmo produto (o <link> do cabeçalho do canal não termina em /p).
-async function discoverUrlsFromFeed() {
-  const feed = await fetchPage(FEED_URL)
-  if (feed.status !== 200) throw new Error(describeResponse(feed))
-  const urls = [...feed.body.matchAll(/<link>([^<]+)<\/link>/g)]
-    .map((m) => m[1].trim().replace(/&amp;/g, '&'))
-    .filter((u) => u.startsWith(`${STORE_URL}/`) && u.endsWith('/p'))
-  if (!urls.length) throw new Error(`HTTP 200, mas sem nenhum endereço de produto da loja`)
-  return [...new Set(urls)]
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+function decodeXml(text) {
+  return String(text || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (all, code) => {
+      if (code[0] !== '#') return ENTITIES[code.toLowerCase()]
+      return String.fromCodePoint(code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1)))
+    })
+    .trim()
 }
 
-// Lê o array JSON que começa em html[startIdx] === '[' (respeitando strings e
-// escapes) — o bloco de SKUs é grande e aninhado demais pra regex.
-function readJsonArray(html, startIdx) {
-  let depth = 0
-  let inString = false
-  let escaped = false
-  for (let i = startIdx; i < html.length; i++) {
-    const c = html[i]
-    if (inString) {
-      if (escaped) escaped = false
-      else if (c === '\\') escaped = true
-      else if (c === '"') inString = false
-      continue
-    }
-    if (c === '"') inString = true
-    else if (c === '[') depth++
-    else if (c === ']') {
-      depth--
-      if (depth === 0) return JSON.parse(html.slice(startIdx, i + 1))
-    }
-  }
-  return null
+function tagValues(item, tag) {
+  return [...item.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => decodeXml(m[1])).filter(Boolean)
 }
 
-function readSkus(html) {
-  const marker = '"skus":{"data":'
-  const at = html.indexOf(marker)
-  if (at < 0) return null
-  return readJsonArray(html, at + marker.length)
-}
+const tagValue = (item, tag) => tagValues(item, tag)[0] || ''
 
-function readProductJsonLd(html) {
-  for (const part of html.split('application/ld+json').slice(1)) {
-    const body = part.slice(part.indexOf('>') + 1, part.indexOf('</script>'))
-    if (!body.includes('"Product"')) continue
-    try {
-      const json = JSON.parse(body)
-      if (json['@type'] === 'Product') return json
-    } catch {
-      // JSON-LD quebrado: tenta o próximo bloco
-    }
-  }
-  return null
-}
-
-// Categoria da própria loja (ex: Bolsas > Bolsas Transversais), do bloco
-// `"categories":{"data":[...]}` da página. fetch-feeds.mjs usa o último
-// segmento depois do ">" como categoria.
-function readCategory(html) {
-  const marker = '"categories":{"data":'
-  const at = html.indexOf(marker)
-  if (at < 0) return 'Bolsas'
-  try {
-    const categories = readJsonArray(html, at + marker.length) || []
-    const active = categories.filter((c) => c && c.active !== false && c.name)
-    const child = active.find((c) => c.parent_id != null)
-    if (child) {
-      const parent = active.find((c) => c.id === child.parent_id)
-      return parent ? `${parent.name} > ${child.name}` : child.name
-    }
-    return active[0]?.name || 'Bolsas'
-  } catch {
-    return 'Bolsas'
-  }
-}
+// "89.90 BRL" → 89.9
+const toPrice = (text) => Number(String(text).replace(/[^\d.]/g, '')) || 0
 
 function cleanDescription(text) {
   return String(text || '')
@@ -193,63 +104,83 @@ function capitalizeWords(text) {
   return text.replace(/(^|\s|\/)(\p{L})/gu, (_, sep, letter) => `${sep}${letter.toUpperCase()}`)
 }
 
-// Uma variação só é "disponível" quando a PRÓPRIA loja diz que dá pra comprar:
-// status em estoque, venda não bloqueada, preço válido e foto da cor. (A
-// quantidade pode ser 0 mesmo em estoque — venda sem controle de quantidade —,
-// por isso o status da loja manda, não o número.)
-function parseVariant(sku, productName) {
-  const price = Number(sku.price_sale ?? sku.prices?.data?.price_sale)
-  const listPrice = Number(sku.prices?.data?.price)
-  const images = (sku.images?.data || []).map((i) => i?.url).filter(Boolean)
-  const colorValue = (sku.variations || []).map((v) => v.value).filter(Boolean).join(' / ')
-  const color = colorValue ? capitalizeWords(colorValue) : ''
-  const quantity = Number(sku.total_in_stock) || 0
+// O título de cada item é "<nome do produto> <cor>", e o 3 em 1 ainda traz um
+// código interno no meio ("... - Blendibox | 3em1_puffer preto"). O nome vai até
+// "Blendibox"; sem essa palavra, até onde os títulos do produto são iguais.
+function splitTitle(title, commonWords) {
+  const match = title.match(/^(.*\bblendibox)(?:\s*\|\s*\S*_\S*)?(?:\s+(.*))?$/i)
+  if (match) return { name: match[1], color: capitalizeWords((match[2] || '').trim()) }
+  const words = title.split(/\s+/)
+  return { name: words.slice(0, commonWords).join(' '), color: capitalizeWords(words.slice(commonWords).join(' ')) }
+}
+
+function countCommonWords(titles) {
+  const lists = titles.map((t) => t.split(/\s+/))
+  if (lists.length < 2) return lists[0].length
+  let n = 0
+  while (lists.every((words) => n < words.length && words[n] === lists[0][n])) n++
+  return n
+}
+
+// Uma variação só é "disponível" quando o XML diz "in stock", com preço válido e
+// foto. (A quantidade 0 é venda sem controle de quantidade: o status manda.)
+function parseItem(item, commonWords) {
+  const { name, color } = splitTitle(tagValue(item, 'title'), commonWords)
+  const full = toPrice(tagValue(item, 'g:price'))
+  const sale = toPrice(tagValue(item, 'g:sale_price'))
+  const price = sale > 0 && sale < full ? sale : full
+  const images = [...tagValues(item, 'g:image_link'), ...tagValues(item, 'g:additional_image_link')]
+  const id = tagValue(item, 'g:id')
 
   let skipReason = null
-  if (sku.blocked_sale) skipReason = 'blocked'
-  else if (sku.stock_status !== 'in_stock') skipReason = 'out_of_stock'
-  else if (!Number.isFinite(price) || price <= 0) skipReason = 'no_price'
+  if (tagValue(item, 'g:availability').toLowerCase() !== 'in stock') skipReason = 'out_of_stock'
+  else if (price <= 0) skipReason = 'no_price'
   else if (!images.length) skipReason = 'no_image'
 
   return {
-    skipReason,
-    id: String(sku.id),
-    sku: String(sku.sku || sku.id),
-    color,
-    title: color ? `${productName} ${color}` : productName,
-    price,
-    listPrice: Number.isFinite(listPrice) && listPrice > price ? listPrice : null,
-    quantity,
-    images,
+    name,
+    variant: {
+      skipReason,
+      id,
+      sku: tagValue(item, 'g:mpn') || id,
+      color,
+      title: color ? `${name} ${color}` : name,
+      price,
+      listPrice: full > price ? full : null,
+      quantity: Number(tagValue(item, 'g:quantity')) || 0,
+      images: [...new Set(images)],
+    },
   }
 }
 
-async function readProduct(url) {
-  const page = await fetchPage(url)
-  if (page.status !== 200) {
-    // 3xx (302 pra home) e 404/410 = despublicado de verdade. Qualquer outro status
-    // (403/429 de WAF/CDN, por exemplo) NÃO prova que o produto saiu do ar: vira
-    // falha, pra não ser confundido com despublicação.
-    const unpublished = (page.status >= 300 && page.status < 400) || page.status === 404 || page.status === 410
-    if (unpublished) return { url, dead: true, status: page.status }
-    throw new Error(describeResponse(page))
+// Um <item> por variação; o <link> (…/p) diz de qual produto ela é.
+function parseFeed(xml) {
+  const groups = new Map()
+  for (const item of xml.split(/<item>/).slice(1)) {
+    const url = tagValue(item, 'link')
+    if (!url.startsWith(`${STORE_URL}/`) || !tagValue(item, 'g:id') || !tagValue(item, 'title')) continue
+    if (!groups.has(url)) groups.set(url, [])
+    groups.get(url).push(item)
   }
+  return [...groups].map(([url, items]) => {
+    const commonWords = countCommonWords(items.map((item) => tagValue(item, 'title')))
+    const parsed = items.map((item) => parseItem(item, commonWords))
+    return {
+      url,
+      name: parsed[0].name,
+      description: cleanDescription(tagValue(items[0], 'description')),
+      category: tagValue(items[0], 'g:product_type') || 'Bolsas',
+      variants: parsed.map((p) => p.variant),
+    }
+  })
+}
 
-  const ld = readProductJsonLd(page.body)
-  const skus = readSkus(page.body)
-  if (!ld?.name || !skus) return { url, malformed: true }
-
-  // O cadastro do 3 em 1 vem com um código interno colado no nome
-  // ("... - Blendibox | 3em1_puffer") — tira o sufixo "| codigo_interno".
-  const name = String(ld.name).replace(/\s*\|\s*\S*_\S*\s*$/, '').trim()
-  const variants = skus.map((sku) => parseVariant(sku, name))
-  return {
-    url,
-    name,
-    description: cleanDescription(ld.description),
-    category: readCategory(page.body),
-    variants,
-  }
+// Mantém a ordem de produtos e cores do último estado: a primeira cor é a que
+// representa o produto, e o XML não garante ordem. O que for novo vai pro fim.
+function keepOrder(list, previous, key) {
+  const position = new Map((previous || []).map((entry, i) => [key(entry), i]))
+  const at = (entry) => position.get(key(entry)) ?? Number.MAX_SAFE_INTEGER
+  return [...list].sort((a, b) => at(a) - at(b))
 }
 
 // Último estado bom gravado por uma leitura COMPLETA e limpa da loja (ou null).
@@ -275,43 +206,29 @@ async function writeSnapshotIfNeeded(products, previous) {
 }
 
 // → { products: [{ url, name, description, category, variants: [disponíveis] }], stats }
-// Nunca lança: loja fora do ar ou página quebrada vira aviso + o último estado bom
-// (ou lista vazia se não houver um recente) — o build do Compare Ofertas não pode
-// parar por causa de um catálogo tão pequeno.
+// Nunca lança: XML fora do ar vira aviso + o último estado bom (ou lista vazia se
+// não houver um recente) — o build do Compare Ofertas não pode parar por causa de
+// um catálogo tão pequeno.
 export async function fetchBlendiboxStore() {
-  const stats = { pages: 0, dead: 0, malformed: 0, failed: 0, fromSnapshot: 0, variants: 0, skipped: {} }
+  const stats = { pages: 0, fromSnapshot: 0, variants: 0, skipped: {} }
   const snapshot = await readSnapshot()
   const usable = snapshot && snapshotAgeDays(snapshot) <= SNAPSHOT_MAX_AGE_DAYS ? snapshot : null
 
-  let urls = []
-  let sitemapProblem = null
+  let parsed = []
+  let problem = null
   try {
-    const sitemap = await fetchPage(SITEMAP_URL)
-    if (sitemap.status !== 200) {
-      sitemapProblem = describeResponse(sitemap)
-    } else {
-      urls = [...sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim()).filter((u) => u.startsWith(STORE_URL))
-      if (!urls.length) sitemapProblem = `HTTP 200 (server: ${sitemap.server || '?'}), mas sem nenhuma URL de produto da loja`
-    }
+    parsed = parseFeed(await fetchFeed())
+    if (!parsed.length) problem = 'o XML veio sem nenhum produto'
   } catch (err) {
-    sitemapProblem = err.message
+    problem = err.message
   }
-  if (sitemapProblem) {
-    try {
-      urls = await discoverUrlsFromFeed()
-      console.log(`[blendibox] sitemap da loja indisponível (${sitemapProblem}) — lista de ${urls.length} produtos vinda do XML da Yampi; cada página é lida ao vivo.`)
-      sitemapProblem = null
-    } catch (err) {
-      sitemapProblem = `${sitemapProblem}; XML da Yampi também falhou (${err.message})`
-    }
-  }
-  if (sitemapProblem) {
+  if (problem) {
     if (!usable) {
-      warn(`[blendibox] sitemap da loja indisponível (${sitemapProblem}) e sem estado bom recente guardado — sem produtos da Blendibox nesta rodada.`)
+      warn(`[blendibox] XML da Yampi indisponível (${problem}) e sem estado bom recente guardado — sem produtos da Blendibox nesta rodada.`)
       return { products: [], stats }
     }
     warn(
-      `[blendibox] sitemap da loja indisponível (${sitemapProblem}) — usando o último estado bom ` +
+      `[blendibox] XML da Yampi indisponível (${problem}) — usando o último estado bom ` +
         `(${usable.savedAt.slice(0, 10)}, ${Math.floor(snapshotAgeDays(usable))} dia(s) atrás): ${usable.products.length} produtos.`
     )
     stats.fromSnapshot = usable.products.length
@@ -320,35 +237,11 @@ export async function fetchBlendiboxStore() {
   }
 
   const products = []
-  for (const url of urls) {
+  for (const product of keepOrder(parsed, snapshot?.products, (p) => p.url)) {
     stats.pages++
-    let product
-    try {
-      product = await readProduct(url)
-    } catch (err) {
-      stats.failed++
-      const kept = usable?.products.find((p) => p.url === url)
-      if (kept) {
-        stats.fromSnapshot++
-        stats.variants += kept.variants.length
-        products.push(kept)
-        warn(`[blendibox] falha ao ler ${url}: ${err.message} — usando o último estado bom desse produto.`)
-      } else {
-        warn(`[blendibox] falha ao ler ${url}: ${err.message}`)
-      }
-      continue
-    }
-    if (product.dead) {
-      stats.dead++
-      continue
-    }
-    if (product.malformed) {
-      stats.malformed++
-      console.warn(`[blendibox] página sem dados de produto/SKUs, ignorada: ${url}`)
-      continue
-    }
+    const before = snapshot?.products.find((p) => p.url === product.url)
     const available = []
-    for (const variant of product.variants) {
+    for (const variant of keepOrder(product.variants, before?.variants, (v) => v.id)) {
       if (variant.skipReason) stats.skipped[variant.skipReason] = (stats.skipped[variant.skipReason] || 0) + 1
       else available.push(variant)
     }
@@ -358,13 +251,10 @@ export async function fetchBlendiboxStore() {
   }
 
   console.log(
-    `[blendibox] ${stats.pages} páginas: ${products.length} produtos com variação disponível (${stats.variants} variações), ` +
-      `${stats.dead} despublicados (redirecionam pra home), ${stats.malformed} sem dados, ${stats.failed} com falha` +
-      `${stats.fromSnapshot ? ` (${stats.fromSnapshot} reaproveitados do último estado bom)` : ''}` +
+    `[blendibox] XML: ${stats.pages} produtos, ${products.length} com variação disponível (${stats.variants} variações)` +
       `${Object.keys(stats.skipped).length ? `; variações descartadas: ${JSON.stringify(stats.skipped)}` : ''}.`
   )
-  // Só uma leitura 100% limpa vira o novo "último estado bom".
-  if (!stats.failed && !stats.malformed) await writeSnapshotIfNeeded(products, snapshot)
+  await writeSnapshotIfNeeded(products, snapshot)
   return { products, stats }
 }
 
