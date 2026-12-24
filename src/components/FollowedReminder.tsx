@@ -26,10 +26,10 @@ function remindLabel(ms: number) {
 
 // Lembrete da lista "Acompanhando", no estilo carrinho abandonado (1 h, 1, 2, 7,
 // 15 e 30 dias depois da visita; na hora, se o preço cair). Um produto por vez
-// e no máximo um lembrete por página: depois de "Lembrar em…"/fechar, só volta
-// a aparecer quando a pessoa muda de página. "Ver produto na loja" é o link de
-// afiliado (rel="sponsored"), e o clique encerra o acompanhamento (ver
-// FollowedContext). Fixo no canto (sem CLS) e some com a barra fixa de
+// e no máximo um lembrete por página: depois de "Lembrar em…", fechar ou "Ver
+// produto", só volta a aparecer quando a pessoa muda de página. "Ver produto na
+// loja" é o link de afiliado (rel="sponsored"), e o clique encerra o
+// acompanhamento (ver FollowedContext). Fixo no canto (sem CLS) e some com a barra fixa de
 // "avise-me" (has-fixed-bottombar).
 export function FollowedReminder() {
   const { due, snooze, pushStatus, enablePush } = useFollowed()
@@ -49,9 +49,13 @@ export function FollowedReminder() {
     snooze(item.merchantSlug, item.slug)
     setQuietOn(pathname)
   }
+  // Foi pra loja: o próximo produto só aparece em outra página. Adiado pra não
+  // mexer no botão antes de o navegador abrir o link.
+  const quietAfterLeaving = () => window.setTimeout(() => setQuietOn(pathname), 0)
 
   return (
-    <aside className="followed-reminder" aria-label="Lembrete de produto acompanhado">
+    // key por produto: o botão de um lembrete nunca é reaproveitado no seguinte
+    <aside key={`${item.merchantSlug}/${item.slug}`} className="followed-reminder" aria-label="Lembrete de produto acompanhado">
       <button type="button" className="followed-reminder__close" onClick={close} aria-label="Fechar lembrete">
         ×
       </button>
@@ -76,7 +80,14 @@ export function FollowedReminder() {
         </p>
         <p className="followed-reminder__question">Deseja comprar agora?</p>
         <div className="followed-reminder__actions">
-          <a className="followed-reminder__yes" href={item.link} target="_blank" rel="noopener noreferrer sponsored">
+          <a
+            className="followed-reminder__yes"
+            href={item.link}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            onClick={quietAfterLeaving}
+            onAuxClick={(event) => event.button === 1 && quietAfterLeaving()}
+          >
             Ver produto na {item.merchantDisplayName}
           </a>
           <button type="button" className="followed-reminder__no" onClick={close}>

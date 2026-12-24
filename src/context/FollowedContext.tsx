@@ -363,7 +363,10 @@ export function FollowedProvider({ children }: { children: ReactNode }) {
       const href = anchor?.getAttribute('href')
       if (!href) return
       const hit = itemsRef.current.find((i) => i.link === href)
-      if (hit) remove(hit.merchantSlug, hit.slug)
+      // Só depois que o navegador seguir o link: este ouvinte roda ANTES disso, e
+      // mexer na lista aqui redesenhava o lembrete a tempo de o clique abrir o
+      // link do PRÓXIMO produto (achado real, 23/12/2026).
+      if (hit) window.setTimeout(() => remove(hit.merchantSlug, hit.slug), 0)
     }
     document.addEventListener('click', onClick, true)
     document.addEventListener('auxclick', onClick, true)
